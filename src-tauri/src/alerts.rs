@@ -81,6 +81,8 @@ fn notify(app: &AppHandle, habit: &HabitDay) {
         .builder()
         .title(&habit.name)
         .body(message(habit))
+        // Sin indicarlo, el aviso se envía en silencio.
+        .sound("Default")
         .show();
     if let Err(error) = result {
         eprintln!("no se pudo mostrar el aviso: {error}");
