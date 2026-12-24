@@ -34,6 +34,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let starts = app.autolaunch().is_enabled().unwrap_or(false);
+    if starts && !cfg!(debug_assertions) {
+        // Actualiza la ruta, por si apuntaba a otra copia de la app.
+        let _ = app.autolaunch().enable();
+    }
     let autostart = CheckMenuItem::with_id(
         app,
         "autostart",
