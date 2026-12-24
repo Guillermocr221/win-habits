@@ -1,46 +1,69 @@
-# habit-widget
+<div align="center">
+  <img src="docs/icono.svg" width="72" alt="">
+  <h1>habit-widget</h1>
+  <p>Un widget para Windows 11 que mantiene tus metas diarias a la vista, en el escritorio.</p>
+  <p><a href="https://github.com/Guillermocr221/win-habits/releases/latest"><b>Descargar para Windows</b></a></p>
+</div>
 
-Widget de escritorio para Windows 11 que registra metas diarias: beber agua, caminar, leer, estirar… Vive pegado al escritorio, detrás de las demás ventanas, y sigue visible e interactivo tras Win + D.
+![Las tres vistas del widget: el progreso de hoy, el historial de 15 semanas y la lista de hábitos](docs/vistas.png)
 
-Los datos se guardan solo en tu equipo. No hay cuentas, nube ni telemetría.
+## Qué es
+
+Una ventana pequeña que vive pegada al escritorio, detrás de tus programas. Ahí ves cuánta agua llevas, cuánto has leído o si ya estiraste, y lo registras con un clic. Al pulsar Win + D se esconde todo lo demás y el widget se queda, listo para usar.
+
+Tus datos se guardan solo en tu equipo. No hay cuentas, nube ni telemetría.
+
+## Qué hace
+
+- **Cuatro tipos de registro:** contador (vasos de agua), cantidad (pasos), temporizador (minutos de lectura) y sí/no (dormir temprano).
+- **Hábitos a tu medida:** trae siete preparados y puedes crear otros, con su ícono, meta y unidad. El agua, por ejemplo, se mide en vasos, litros, mililitros o botellas, y al cambiar de unidad se convierte lo que ya llevas.
+- **Historial:** una cuadrícula con las últimas 15 semanas, con filtro por hábito y el detalle de cada día.
+- **Recordatorios:** notificaciones de Windows cada cierto número de horas o a una hora fija. No avisa si ya cumpliste la meta, y puedes silenciar todo por hoy.
+- **Discreto:** no ocupa la barra de tareas, recuerda su posición y en reposo apenas usa CPU.
 
 ## Instalar
 
-Ejecuta `habit-widget_0.1.0_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador.
+Necesitas Windows 11.
 
-El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Elige **Más información › Ejecutar de todas formas**.
+1. Descarga `habit-widget_x.y.z_x64-setup.exe` desde [la última versión](https://github.com/Guillermocr221/win-habits/releases/latest).
+2. Ejecútalo. Se instala solo para tu usuario, sin permisos de administrador.
+3. Abre **habit-widget** desde el menú Inicio y elige tus hábitos.
+
+El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Para continuar, elige **Más información › Ejecutar de todas formas**.
 
 Para que se abra al encender el equipo, activa **Iniciar con Windows** en el ícono de la bandeja.
 
 ## Usar
 
-- **Mover:** arrastra la cabecera. «Bloquear posición», en la bandeja, evita moverlo sin querer.
+- **Mover el widget:** arrastra la cabecera. «Bloquear posición», en la bandeja, evita moverlo sin querer.
 - **Cambiar de hábito:** flechas, rueda del mouse, teclas ← →, arrastre o la fila inferior.
-- **Mis hábitos** (ícono de lista): crear, editar, ordenar, activar y archivar. Archivar conserva el historial.
-- **Historial** (ícono de calendario): últimas 15 semanas, con filtro por hábito y detalle por día.
-- **Recordatorios:** se configuran al editar cada hábito. Si no aparecen, revisa **Configuración › Sistema › Notificaciones**.
+- **Editar hábitos:** ícono de lista. Ahí también los creas, ordenas, desactivas o archivas. Archivar conserva el historial.
+- **Ver el historial:** ícono de calendario.
+- **Ocultar o salir:** desde la bandeja. Con «Ocultar» los recordatorios siguen activos; con «Salir» se detienen.
 
-«Ocultar» deja la app en la bandeja y los recordatorios siguen activos; «Salir» los detiene.
+Si no te llegan los recordatorios, revisa **Configuración › Sistema › Notificaciones**.
 
-## Datos
+## Tus datos
 
 Están en `%APPDATA%\com.guillermocr.habitwidget`. Para hacer una copia de seguridad, elige «Salir» en la bandeja y copia `habits.db`.
 
-- El tiempo en que el equipo está suspendido no cuenta para el temporizador.
-- Si la app se cierra a la fuerza, se pierden como máximo los últimos 30 segundos.
+- El temporizador no cuenta el tiempo en que el equipo está suspendido.
+- Si la app se cierra a la fuerza con el temporizador en marcha, se pierden como máximo los últimos 30 segundos.
 
 ## Desarrollo
 
-Necesita Node, Rust 1.94 o superior (`stable-msvc`) y las Build Tools de MSVC con C++.
+Hecho con [Tauri 2](https://tauri.app), Rust, React, TypeScript, Tailwind y SQLite.
+
+Necesitas Node, Rust 1.94 o superior (`stable-msvc`) y las Build Tools de MSVC con C++.
 
 ```powershell
 npm install
-npm run tauri dev                       # desarrollo
-npm run tauri build                     # instalador en src-tauri\target\release\bundle\nsis
-cargo test --manifest-path src-tauri\Cargo.toml
+npm run tauri dev                                  # desarrollo
+npm run tauri build                                # instalador en src-tauri\target\release\bundle\nsis
+cargo test --manifest-path src-tauri\Cargo.toml    # pruebas
 ```
 
-La versión de desarrollo usa los mismos datos que la instalada, y solo puede haber una abierta. Sus avisos salen a nombre de PowerShell.
+La versión de desarrollo usa los mismos datos que la instalada, y solo puede haber una abierta: cierra la instalada desde la bandeja antes de empezar. En desarrollo, los avisos salen a nombre de PowerShell.
 
 La lógica está en Rust (`src-tauri/src`) y React solo muestra el estado:
 
@@ -51,3 +74,9 @@ La lógica está en Rust (`src-tauri/src`) y React solo muestra el estado:
 | `days.rs`, `store.rs`, `habits.rs` | Cambio de día, registros, temporizador y lista de hábitos |
 | `reminders.rs`, `alerts.rs` | Cálculo y envío de recordatorios |
 | `widget.rs`, `placement.rs`, `tray.rs` | Ventana, posición y bandeja |
+
+Para publicar una versión nueva, sigue [docs/RELEASE.md](docs/RELEASE.md).
+
+## Licencia
+
+[MIT](LICENSE)
