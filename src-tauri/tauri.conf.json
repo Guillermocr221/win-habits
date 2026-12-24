@@ -32,6 +32,11 @@
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
     }
   },
+  "plugins": {
+    "sql": {
+      "preload": ["sqlite:habits.db"]
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

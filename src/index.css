@@ -7,6 +7,7 @@
   --font-mono: "Geist Mono Variable", Consolas, monospace;
   --color-bg: #0a0a0a;
   --color-line: #1f1f1f;
+  --color-track: #ffffff14;
   --color-ink: #ededed;
   --color-muted: #a1a1a1;
   --color-accent: #3ecf8e;
@@ -40,11 +41,21 @@ body {
 /* Resplandor verde y retícula apenas visible. */
 @utility backdrop {
   background-image:
-    radial-gradient(circle at 50% 45%, #0a2e1c 0%, transparent 55%),
+    radial-gradient(circle at 50% 48%, #0a2e1c 0%, transparent 60%),
     linear-gradient(#ffffff08 1px, transparent 1px),
     linear-gradient(90deg, #ffffff08 1px, transparent 1px);
   background-size:
     100% 100%,
     34px 34px,
     34px 34px;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+  }
 }

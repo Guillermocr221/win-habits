@@ -1,14 +1,19 @@
+mod days;
 mod desktop;
+mod journal;
 mod placement;
 mod settings;
+mod store;
+mod system;
 mod tray;
 mod widget;
 
 use std::sync::{Mutex, atomic::AtomicBool};
 
-use tauri::{Manager, State, WebviewWindow, WindowEvent};
+use tauri::{Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
+use system::Timer;
 use widget::WidgetState;
 
 #[tauri::command]
@@ -45,10 +50,22 @@ pub fn run() {
                 .with_state_flags(StateFlags::POSITION)
                 .build(),
         )
+        .plugin(
+            tauri_plugin_sql::Builder::new()
+                .add_migrations(store::DB_URL, store::migrations())
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             position_locked,
             start_drag,
-            focus_widget
+            focus_widget,
+            journal::get_today,
+            journal::step_counter,
+            journal::toggle_check,
+            journal::set_amount,
+            journal::start_timer,
+            journal::pause_timer,
+            journal::reset_timer
         ])
         .setup(|app| {
             let app = app.handle();
@@ -56,13 +73,14 @@ pub fn run() {
                 settings: Mutex::new(settings::load(app)),
                 hidden: AtomicBool::new(false),
             });
-            desktop::listen(app)?;
+            system::listen(app)?;
+            journal::setup(app)?;
             tray::create(app)?;
             widget::create(app)?;
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            WindowEvent::Moved(_) => desktop::schedule_save(),
+            WindowEvent::Moved(_) => system::schedule(Timer::SavePosition, 500),
             // Alt + F4 oculta; solo "Salir" cierra la app.
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
@@ -70,6 +88,12 @@ pub fn run() {
             }
             _ => {}
         })
-        .run(tauri::generate_context!())
-        .expect("no se pudo iniciar la aplicación");
+        .build(tauri::generate_context!())
+        .expect("no se pudo iniciar la aplicación")
+        .run(|app, event| {
+            // En `Exit` el plugin SQL ya está cerrando la base de datos.
+            if let RunEvent::ExitRequested { .. } = event {
+                journal::pause_now(app);
+            }
+        });
 }

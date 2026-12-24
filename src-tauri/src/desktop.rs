@@ -9,16 +9,11 @@
 //! destruiría al cerrarse explorer.exe. `alwaysOnBottom` tampoco sirve, porque
 //! deja el widget debajo del escritorio.
 
-use std::sync::{
-    OnceLock,
-    atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering},
-};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
-use tauri::AppHandle;
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        System::LibraryLoader::GetModuleHandleW,
         UI::{
             Accessibility::{HWINEVENTHOOK, SetWinEventHook},
             Shell::{DefSubclassProc, SetWindowSubclass},
@@ -28,17 +23,14 @@ use windows::{
     core::{BOOL, w},
 };
 
-use crate::widget;
+use crate::{
+    journal,
+    system::{self, Timer},
+};
 
-const TIMER_RESTACK: usize = 1;
-const TIMER_RESCUE: usize = 2;
-const TIMER_SAVE: usize = 3;
 /// Intentos de encontrar el escritorio mientras explorer.exe arranca (20 s).
 const RESTACK_TRIES: u32 = 100;
 
-static APP: OnceLock<AppHandle> = OnceLock::new();
-static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
-static LISTENER: AtomicIsize = AtomicIsize::new(0);
 static WIDGET: AtomicIsize = AtomicIsize::new(0);
 static HOST: AtomicIsize = AtomicIsize::new(0);
 static TRIES: AtomicU32 = AtomicU32::new(0);
@@ -177,38 +169,14 @@ unsafe extern "system" fn on_foreground(
     restack();
     // Repite cuando el escritorio haya terminado de moverse.
     schedule_restack();
+    if let Some(app) = system::app() {
+        journal::check_day(app);
+    }
 }
 
-/// Crea la ventana oculta que recibe los avisos del sistema. Debe llamarse
-/// desde el hilo principal, que es el que procesa sus mensajes.
-pub fn listen(app: &AppHandle) -> windows::core::Result<()> {
-    let _ = APP.set(app.clone());
+/// Recoloca el widget cada vez que cambia la ventana activa.
+pub fn watch_foreground() {
     unsafe {
-        let _ = TASKBAR_CREATED.set(RegisterWindowMessageW(w!("TaskbarCreated")));
-        let instance = GetModuleHandleW(None)?.into();
-        let class = WNDCLASSW {
-            lpfnWndProc: Some(listener_proc),
-            hInstance: instance,
-            lpszClassName: w!("HabitWidgetListener"),
-            ..Default::default()
-        };
-        RegisterClassW(&class);
-        // No puede ser HWND_MESSAGE: esas ventanas no reciben los avisos generales.
-        let hwnd = CreateWindowExW(
-            WS_EX_TOOLWINDOW,
-            class.lpszClassName,
-            w!(""),
-            WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            Some(instance),
-            None,
-        )?;
-        LISTENER.store(hwnd.0 as isize, Ordering::Relaxed);
         SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND,
             EVENT_SYSTEM_FOREGROUND,
@@ -219,66 +187,19 @@ pub fn listen(app: &AppHandle) -> windows::core::Result<()> {
             WINEVENT_OUTOFCONTEXT,
         );
     }
-    Ok(())
 }
 
-/// (Re)inicia un temporizador; varias llamadas seguidas equivalen a una.
-fn schedule(timer: usize, ms: u32) {
-    let hwnd = load(&LISTENER);
-    if !hwnd.is_invalid() {
-        unsafe { SetTimer(Some(hwnd), timer, ms, None) };
-    }
-}
-
-fn schedule_restack() {
+pub fn schedule_restack() {
     TRIES.store(0, Ordering::Relaxed);
-    schedule(TIMER_RESTACK, 200);
+    system::schedule(Timer::Restack, 200);
 }
 
-pub fn schedule_save() {
-    schedule(TIMER_SAVE, 500);
-}
-
-unsafe extern "system" fn listener_proc(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
-    let Some(app) = APP.get() else {
-        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
-    };
-    if TASKBAR_CREATED.get() == Some(&msg) {
-        schedule_restack();
-        return LRESULT(0);
+/// Devuelve `false` si hay que volver a intentarlo.
+pub fn retry_restack() -> bool {
+    let tries = TRIES.fetch_add(1, Ordering::Relaxed);
+    let done = find_host().is_some() || tries >= RESTACK_TRIES;
+    if done {
+        restack();
     }
-    match msg {
-        // Espera a que Windows termine de reorganizar los monitores.
-        WM_DISPLAYCHANGE => schedule(TIMER_RESCUE, 1000),
-        WM_TIMER => {
-            let stop = || unsafe {
-                let _ = KillTimer(Some(hwnd), wparam.0);
-            };
-            match wparam.0 {
-                TIMER_RESTACK => {
-                    let tries = TRIES.fetch_add(1, Ordering::Relaxed);
-                    if find_host().is_some() || tries >= RESTACK_TRIES {
-                        stop();
-                        restack();
-                    }
-                }
-                TIMER_RESCUE => {
-                    stop();
-                    widget::rescue(app);
-                }
-                TIMER_SAVE => {
-                    stop();
-                    widget::save_position(app);
-                }
-                _ => {}
-            }
-        }
-        _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
-    }
-    LRESULT(0)
+    done
 }

@@ -8,7 +8,19 @@ const dateFormat = new Intl.DateTimeFormat("es", {
   month: "short",
 });
 
-export function Header() {
+/** `date` llega como AAAA-MM-DD, ya en fecha local. */
+function formatDate(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return dateFormat.format(new Date(year, month - 1, day));
+}
+
+interface Props {
+  date?: string;
+  met: number;
+  total: number;
+}
+
+export function Header({ date, met, total }: Props) {
   const [locked, setLocked] = useState(false);
 
   useEffect(() => {
@@ -22,9 +34,17 @@ export function Header() {
       onPointerDown={(e) => {
         if (e.button === 0) void invoke("start_drag");
       }}
-      className={`flex h-10 shrink-0 items-center border-b border-line px-4 ${locked ? "" : "cursor-move"}`}
+      className={`flex h-10 shrink-0 items-center justify-between border-b border-line px-4 ${locked ? "" : "cursor-move"}`}
     >
-      <h1 className="label-mono text-muted">{dateFormat.format(new Date())}</h1>
+      <h1 className="label-mono text-muted">{date && formatDate(date)}</h1>
+      {total > 0 && (
+        <p
+          className={`label-mono tabular-nums ${met === total ? "text-accent" : "text-ink"}`}
+          aria-label={`${met} de ${total} metas cumplidas`}
+        >
+          {met}/{total}
+        </p>
+      )}
     </header>
   );
 }
