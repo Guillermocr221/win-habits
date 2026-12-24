@@ -108,7 +108,7 @@ function Amount({ habit, apply }: Props) {
   };
 
   return (
-    <div className="flex h-10 items-center gap-2 rounded-full border border-line px-4 transition-colors focus-within:border-muted">
+    <div className="flex h-10 items-center gap-2 rounded-full border border-line px-4 transition-colors focus-within:border-ink">
       <input
         type="text"
         inputMode="decimal"

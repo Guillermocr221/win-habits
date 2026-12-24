@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { ListChecks } from "lucide-react";
-import { formatDate, Header } from "./Header";
+import { CalendarDays, ListChecks } from "lucide-react";
+import { formatDate } from "./dates";
+import { Header } from "./Header";
 import { isMet, liveHabits } from "./habit";
 import { HabitsView } from "./HabitsView";
+import { HistoryView } from "./HistoryView";
 import { Onboarding } from "./Onboarding";
 import { TodayView } from "./TodayView";
 import type { Today } from "./types";
@@ -34,7 +36,7 @@ export default function App() {
 }
 
 function Views({ today, apply }: { today: Today; apply: Apply }) {
-  const [view, setView] = useState<"today" | "habits">("today");
+  const [view, setView] = useState<"today" | "history" | "habits">("today");
   const [selected, setSelected] = useState<number | null>(null);
   const now = useNow(today.timer != null);
 
@@ -43,6 +45,17 @@ function Views({ today, apply }: { today: Today; apply: Apply }) {
   }
 
   const habits = liveHabits(today, now);
+  if (view === "history") {
+    return (
+      <HistoryView
+        today={today.date}
+        revision={today.revision}
+        habits={habits}
+        onBack={() => setView("today")}
+      />
+    );
+  }
+
   const met = habits.filter(isMet).length;
   return (
     <>
@@ -55,6 +68,9 @@ function Views({ today, apply }: { today: Today; apply: Apply }) {
             {met}/{habits.length}
           </p>
         )}
+        <IconButton label="Historial" className={`${ghost} size-8`} onClick={() => setView("history")}>
+          <CalendarDays size={16} strokeWidth={1.5} aria-hidden />
+        </IconButton>
         <IconButton label="Mis hábitos" className={`${ghost} size-8`} onClick={() => setView("habits")}>
           <ListChecks size={17} strokeWidth={1.5} aria-hidden />
         </IconButton>

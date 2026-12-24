@@ -11,6 +11,12 @@
   --color-ink: #ededed;
   --color-muted: #a1a1a1;
   --color-accent: #3ecf8e;
+  /* Niveles del historial: mismo tono, claridad creciente. */
+  --color-level-0: #1c1c1c;
+  --color-level-1: #1b5e41;
+  --color-level-2: #25845b;
+  --color-level-3: #31aa75;
+  --color-level-4: #3ecf8e;
 }
 
 html,
@@ -26,15 +32,11 @@ body {
   cursor: default;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-}
-
-/* Los campos ya tienen borde: el foco lo sustituye. */
-input:focus-visible {
-  outline-width: 1px;
-  outline-offset: -1px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
 }
 
 @utility label-mono {

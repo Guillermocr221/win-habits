@@ -4,18 +4,6 @@ import { listen } from "@tauri-apps/api/event";
 import { ChevronLeft } from "lucide-react";
 import { ghost, IconButton } from "./ui";
 
-const dateFormat = new Intl.DateTimeFormat("es", {
-  weekday: "long",
-  day: "numeric",
-  month: "short",
-});
-
-/** `date` llega como AAAA-MM-DD, ya en fecha local. */
-export function formatDate(date: string) {
-  const [year, month, day] = date.split("-").map(Number);
-  return dateFormat.format(new Date(year, month - 1, day));
-}
-
 interface Props {
   title: string;
   onBack?: () => void;

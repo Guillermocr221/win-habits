@@ -41,6 +41,15 @@ export interface HabitConfig {
   archived: boolean;
 }
 
+/** Registro de un día pasado, con la meta y la unidad de entonces. */
+export interface Entry {
+  date: string;
+  habit: number;
+  value: number;
+  goal: number;
+  unit: string;
+}
+
 export interface Target {
   goal: number;
   step: number;

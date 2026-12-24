@@ -62,7 +62,8 @@ pub fn run() {
             focus_widget,
             journal::get_today,
             journal::apply_change,
-            journal::list_habits
+            journal::list_habits,
+            journal::get_history
         ])
         .setup(|app| {
             let app = app.handle();

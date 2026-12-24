@@ -70,6 +70,16 @@ pub struct Today {
     pub timer: Option<TimerSession>,
 }
 
+/// Registro de un día para el historial, con la meta y la unidad de entonces.
+#[derive(Clone, Debug, PartialEq, Serialize, FromRow)]
+pub struct Entry {
+    pub date: String,
+    pub habit: i64,
+    pub value: f64,
+    pub goal: f64,
+    pub unit: String,
+}
+
 /// Todo lo que la interfaz puede cambiar.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -176,6 +186,17 @@ impl<Tz: TimeZone> Store<Tz> {
     /// Todos los hábitos, también los inactivos y archivados.
     pub async fn list_habits(&self) -> Result<Vec<Habit>> {
         habits::list(&self.pool).await
+    }
+
+    /// Registros desde una fecha, también los de hábitos inactivos o archivados.
+    pub async fn history(&self, from: NaiveDate) -> Result<Vec<Entry>> {
+        sqlx::query_as(
+            "SELECT date, habit_id AS habit, value, goal, unit
+             FROM entries WHERE date >= ? ORDER BY date, habit_id",
+        )
+        .bind(from.to_string())
+        .fetch_all(&self.pool)
+        .await
     }
 
     /// Suma a los registros el tiempo desde el último guardado, repartido por

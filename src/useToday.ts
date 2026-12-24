@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Change, HabitConfig, Today } from "./types";
+import type { Change, Entry, HabitConfig, Today } from "./types";
 
 /** Aplica un cambio. Devuelve si se guardó. */
 export type Apply = (change: Change) => Promise<boolean>;
@@ -70,4 +70,20 @@ export function useHabits(revision: number) {
     };
   }, [revision]);
   return habits;
+}
+
+/** Registros desde `from` (AAAA-MM-DD). Se vuelven a leer cuando cambia `revision`. */
+export function useHistory(from: string, revision: number) {
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  useEffect(() => {
+    let current = true;
+    invoke<Entry[]>("get_history", { from }).then(
+      (list) => current && setEntries(list),
+      (reason) => console.error(reason),
+    );
+    return () => {
+      current = false;
+    };
+  }, [from, revision]);
+  return entries;
 }

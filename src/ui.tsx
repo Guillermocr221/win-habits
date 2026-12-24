@@ -8,7 +8,7 @@ export const outline = `${pill} border border-line text-ink transition-colors en
 export const ghost =
   "grid shrink-0 place-items-center rounded-full text-muted transition-colors enabled:hover:text-ink disabled:opacity-25";
 export const field =
-  "w-full rounded-lg border border-line bg-bg px-3 h-9 text-sm outline-none transition-colors placeholder:text-muted focus:border-muted";
+  "w-full rounded-lg border border-line bg-bg px-3 h-9 text-sm outline-none transition-colors placeholder:text-muted focus:border-ink";
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;

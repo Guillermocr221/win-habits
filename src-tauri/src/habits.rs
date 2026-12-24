@@ -443,4 +443,48 @@ mod tests {
         assert_eq!(today.habits.len(), 1);
         assert_eq!(today.habits[0].goal, 1.5);
     }
+
+    #[tokio::test]
+    async fn history_keeps_each_day_as_it_was() {
+        let store = store().await;
+        drink(&store, at(22, 10, 0, 0), 8).await;
+        drink(&store, at(23, 10, 0, 0), 4).await;
+        apply(
+            &store,
+            at(24, 10, 0, 0),
+            water_in(target(2.0, 0.25, "litros", 0.25)),
+        )
+        .await;
+        let archive = HabitsChange::SetArchived {
+            habit: WATER,
+            archived: true,
+        };
+        apply(&store, at(24, 11, 0, 0), archive).await;
+
+        let from = |day| chrono::NaiveDate::from_ymd_opt(2026, 12, day).unwrap();
+        let water: Vec<_> = store
+            .history(from(22))
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.habit == WATER)
+            .map(|e| (e.date, e.value, e.goal, e.unit))
+            .collect();
+        // Hoy no tenía avance al archivarlo, así que no cuenta.
+        assert_eq!(
+            water,
+            [
+                ("2026-12-22".into(), 8.0, 8.0, "vasos".into()),
+                ("2026-12-23".into(), 4.0, 8.0, "vasos".into()),
+            ]
+        );
+        assert!(
+            store
+                .history(from(23))
+                .await
+                .unwrap()
+                .iter()
+                .all(|e| e.date != "2026-12-22")
+        );
+    }
 }
