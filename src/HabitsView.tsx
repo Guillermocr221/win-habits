@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { GripVertical, Plus } from "lucide-react";
+import { Bell, BellOff, GripVertical, Plus } from "lucide-react";
 import { HabitForm } from "./HabitForm";
 import { Header } from "./Header";
 import { HabitIcon } from "./icons";
@@ -12,11 +12,12 @@ const ROW = 52;
 
 interface Props {
   revision: number;
+  muted: boolean;
   apply: Apply;
   onBack: () => void;
 }
 
-export function HabitsView({ revision, apply, onBack }: Props) {
+export function HabitsView({ revision, muted, apply, onBack }: Props) {
   const habits = useHabits(revision);
   const [editing, setEditing] = useState<HabitConfig | "new" | null>(null);
 
@@ -36,6 +37,22 @@ export function HabitsView({ revision, apply, onBack }: Props) {
   return (
     <>
       <Header title="Mis hábitos" onBack={onBack}>
+        {current.some((h) => h.reminder) && (
+          <button
+            type="button"
+            aria-pressed={muted}
+            aria-label="Silenciar avisos por hoy"
+            title={muted ? "Avisos silenciados por hoy" : "Silenciar avisos por hoy"}
+            className={`${ghost} size-8 ${muted ? "text-ink!" : ""}`}
+            onClick={() => void apply({ type: "setMuted", muted: !muted })}
+          >
+            {muted ? (
+              <BellOff size={16} strokeWidth={1.5} aria-hidden />
+            ) : (
+              <Bell size={16} strokeWidth={1.5} aria-hidden />
+            )}
+          </button>
+        )}
         <IconButton label="Crear hábito" className={`${ghost} size-8`} onClick={() => setEditing("new")}>
           <Plus size={18} strokeWidth={1.5} aria-hidden />
         </IconButton>
@@ -155,6 +172,9 @@ function SortableList(props: {
               <span className="block truncate text-sm font-medium">{habit.name}</span>
               <span className="label-mono block truncate text-muted">{summary(habit)}</span>
             </span>
+            {habit.reminder && (
+              <Bell size={13} strokeWidth={1.5} className="mr-3 text-muted" aria-label="Con recordatorio" />
+            )}
           </button>
           <Switch
             label={`${habit.name} activo`}

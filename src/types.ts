@@ -24,9 +24,16 @@ export interface Today {
   date: string;
   /** Falso hasta que se eligen los hábitos en el primer inicio. */
   onboarded: boolean;
+  /** Los recordatorios están silenciados por hoy. */
+  muted: boolean;
   habits: Habit[];
   timer: TimerSession | null;
 }
+
+/** Horas en minutos desde la medianoche local. */
+export type Reminder =
+  | { mode: "interval"; every: number; start: number; end: number }
+  | { mode: "fixed"; at: number };
 
 /** Un hábito de la lista, sin el progreso de hoy. */
 export interface HabitConfig {
@@ -39,6 +46,7 @@ export interface HabitConfig {
   step: number;
   active: boolean;
   archived: boolean;
+  reminder: Reminder | null;
 }
 
 /** Registro de un día pasado, con la meta y la unidad de entonces. */
@@ -58,6 +66,13 @@ export interface Target {
   factor: number;
 }
 
+interface HabitFields {
+  name: string;
+  icon: string;
+  target: Target;
+  reminder: Reminder | null;
+}
+
 export type Change =
   | { type: "step"; habit: number; direction: 1 | -1 }
   | { type: "toggle"; habit: number }
@@ -65,9 +80,10 @@ export type Change =
   | { type: "startTimer"; habit: number }
   | { type: "pauseTimer" }
   | { type: "resetTimer"; habit: number }
-  | { type: "create"; name: string; icon: string; kind: HabitKind; target: Target }
-  | { type: "update"; habit: number; name: string; icon: string; target: Target }
+  | ({ type: "create"; kind: HabitKind } & HabitFields)
+  | ({ type: "update"; habit: number } & HabitFields)
   | { type: "setActive"; habit: number; active: boolean }
   | { type: "setArchived"; habit: number; archived: boolean }
   | { type: "reorder"; habits: number[] }
+  | { type: "setMuted"; muted: boolean }
   | { type: "onboard"; choices: { habit: number; active: boolean; target: Target }[] };

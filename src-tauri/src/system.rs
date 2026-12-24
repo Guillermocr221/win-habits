@@ -16,7 +16,7 @@ use windows::{
     core::w,
 };
 
-use crate::{desktop, journal, widget};
+use crate::{alerts, desktop, journal, widget};
 
 #[derive(Clone, Copy)]
 #[repr(usize)]
@@ -31,6 +31,8 @@ pub enum Timer {
     Flush,
     /// Cambio de día.
     Midnight,
+    /// Próximo recordatorio.
+    Reminder,
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -99,6 +101,7 @@ fn on_timer(app: &AppHandle, id: usize) {
     const SAVE: usize = Timer::SavePosition as usize;
     const FLUSH: usize = Timer::Flush as usize;
     const MIDNIGHT: usize = Timer::Midnight as usize;
+    const REMINDER: usize = Timer::Reminder as usize;
     match id {
         RESTACK => {
             if desktop::retry_restack() {
@@ -115,6 +118,7 @@ fn on_timer(app: &AppHandle, id: usize) {
         }
         FLUSH => journal::refresh(app),
         MIDNIGHT => journal::clock_changed(app),
+        REMINDER => alerts::check(app),
         _ => {}
     }
 }
@@ -130,10 +134,14 @@ unsafe extern "system" fn listener_proc(
             WM_TIMER => on_timer(app, wparam.0),
             // Espera a que Windows termine de reorganizar los monitores.
             WM_DISPLAYCHANGE => schedule(Timer::Rescue, 1000),
-            WM_TIMECHANGE => journal::clock_changed(app),
+            WM_TIMECHANGE => {
+                journal::clock_changed(app);
+                alerts::skip_missed(app);
+            }
             WM_POWERBROADCAST => match wparam.0 as u32 {
                 PBT_APMSUSPEND => journal::pause_now(app),
                 PBT_APMRESUMEAUTOMATIC => {
+                    alerts::skip_missed(app);
                     journal::clock_changed(app);
                     journal::refresh(app);
                 }

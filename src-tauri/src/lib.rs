@@ -1,8 +1,10 @@
+mod alerts;
 mod days;
 mod desktop;
 mod habits;
 mod journal;
 mod placement;
+mod reminders;
 mod settings;
 mod store;
 mod system;
@@ -56,6 +58,8 @@ pub fn run() {
                 .add_migrations(store::DB_URL, store::migrations())
                 .build(),
         )
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             position_locked,
             start_drag,
@@ -63,7 +67,9 @@ pub fn run() {
             journal::get_today,
             journal::apply_change,
             journal::list_habits,
-            journal::get_history
+            journal::get_history,
+            alerts::notifications_blocked,
+            alerts::open_notification_settings
         ])
         .setup(|app| {
             let app = app.handle();
@@ -75,6 +81,7 @@ pub fn run() {
             journal::setup(app)?;
             tray::create(app)?;
             widget::create(app)?;
+            alerts::setup(app);
             Ok(())
         })
         .on_window_event(|window, event| match event {

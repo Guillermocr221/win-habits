@@ -8,18 +8,19 @@ use tauri::{AppHandle, Emitter, Manager, State, async_runtime};
 use tauri_plugin_sql::{DbInstances, DbPool};
 
 use crate::{
-    days,
-    habits::Habit,
+    alerts, days,
+    habits::{Habit, HabitsChange},
     store::{Change, DB_URL, Entry, FLUSH_MS, Store, Today},
     system::{self, Timer},
+    tray,
 };
 
-type AppStore = Store<Local>;
+pub type AppStore = Store<Local>;
 
 /// Último día mostrado, para detectar el cambio.
 struct ShownDay(Mutex<NaiveDate>);
 
-fn now() -> i64 {
+pub fn now() -> i64 {
     Utc::now().timestamp_millis()
 }
 
@@ -72,7 +73,7 @@ pub fn refresh(app: &AppHandle) {
     async_runtime::spawn(async move {
         match app.state::<AppStore>().today(now()).await {
             Ok(today) => {
-                sync_flush(&app, &today);
+                sync(&app, &today);
                 let _ = app.emit("today", today);
             }
             Err(error) => eprintln!("no se pudo leer el día: {error}"),
@@ -90,8 +91,25 @@ pub fn pause_now(app: &AppHandle) {
     }
 }
 
-/// Mantiene el guardado periódico solo mientras corre un temporizador.
-fn sync_flush(app: &AppHandle, today: &Today) {
+/// Silencia o reactiva los recordatorios de hoy desde la bandeja.
+pub fn set_muted(app: &AppHandle, muted: bool) {
+    let app = app.clone();
+    async_runtime::spawn(async move {
+        let change = Change::Habits(HabitsChange::SetMuted { muted });
+        match app.state::<AppStore>().apply(now(), change).await {
+            Ok(today) => {
+                sync(&app, &today);
+                let _ = app.emit("today", today);
+            }
+            Err(error) => eprintln!("no se pudieron silenciar los avisos: {error}"),
+        }
+    });
+}
+
+/// Ajusta la bandeja y el guardado periódico, que solo hace falta mientras
+/// corre un temporizador.
+fn sync(app: &AppHandle, today: &Today) {
+    tray::sync_muted(app, today.muted);
     let running = today.timer.is_some();
     let _ = app.run_on_main_thread(move || {
         if running {
@@ -107,7 +125,7 @@ type Reply<T> = Result<T, String>;
 #[tauri::command]
 pub async fn get_today(app: AppHandle, store: State<'_, AppStore>) -> Reply<Today> {
     let today = store.today(now()).await.map_err(|e| e.to_string())?;
-    sync_flush(&app, &today);
+    sync(&app, &today);
     Ok(today)
 }
 
@@ -117,11 +135,15 @@ pub async fn apply_change(
     store: State<'_, AppStore>,
     change: Change,
 ) -> Reply<Today> {
+    let habits_changed = matches!(change, Change::Habits(_));
     let today = store
         .apply(now(), change)
         .await
         .map_err(|e| e.to_string())?;
-    sync_flush(&app, &today);
+    sync(&app, &today);
+    if habits_changed {
+        alerts::reschedule(&app);
+    }
     Ok(today)
 }
 

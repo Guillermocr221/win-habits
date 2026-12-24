@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { formatNumber } from "./habit";
 import { Header } from "./Header";
 import { HabitIcon, iconOptions } from "./icons";
+import { isValid } from "./reminder";
+import { ReminderField } from "./ReminderField";
 import type { HabitConfig, HabitKind } from "./types";
 import { Chip, field, NumberInput, outline, parseNumber, primary } from "./ui";
 import { UnitField } from "./UnitField";
@@ -30,6 +32,7 @@ export function HabitForm({ habit, apply, onClose }: Props) {
   // Última unidad convertible, por si se escribe la nueva letra a letra.
   const [anchor, setAnchor] = useState(unit);
   const [goal, setGoal] = useState(habit ? formatNumber(displayGoal(habit)) : "8");
+  const [reminder, setReminder] = useState(habit?.reminder ?? null);
   const [step, setStep] = useState(formatNumber(habit?.step ?? 1));
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export function HabitForm({ habit, apply, onClose }: Props) {
   const measured = kind === "counter" || kind === "amount";
   const goalValue = kind === "check" ? 1 : parseNumber(goal);
   const stepValue = kind === "counter" ? parseNumber(step) : 1;
-  const valid = name.trim() !== "" && !!goalValue && !!stepValue;
+  const valid = name.trim() !== "" && !!goalValue && !!stepValue && (!reminder || isValid(reminder));
 
   const changeKind = (next: (typeof KINDS)[number]) => {
     setKind(next.kind);
@@ -64,9 +67,10 @@ export function HabitForm({ habit, apply, onClose }: Props) {
     e.preventDefault();
     if (!valid) return;
     const target = toTarget({ kind, unit: habit?.unit ?? unit }, goalValue, stepValue, unit.trim());
-    const saved = habit
-      ? await apply({ type: "update", habit: habit.id, name, icon, target })
-      : await apply({ type: "create", name, icon, kind, target });
+    const fields = { name, icon, target, reminder };
+    const saved = await apply(
+      habit ? { type: "update", habit: habit.id, ...fields } : { type: "create", kind, ...fields },
+    );
     if (saved) onClose();
   };
 
@@ -122,6 +126,10 @@ export function HabitForm({ habit, apply, onClose }: Props) {
               <UnitField base={habit?.unit ?? unit} unit={unit} onUnit={changeUnit} custom />
             </Field>
           )}
+
+          <Field label="Recordatorio">
+            <ReminderField reminder={reminder} onReminder={setReminder} />
+          </Field>
 
           <Field label="Ícono">
             <div role="group" aria-label="Ícono" className="grid grid-cols-8 gap-1">

@@ -41,7 +41,14 @@ function Views({ today, apply }: { today: Today; apply: Apply }) {
   const now = useNow(today.timer != null);
 
   if (view === "habits") {
-    return <HabitsView revision={today.revision} apply={apply} onBack={() => setView("today")} />;
+    return (
+      <HabitsView
+        revision={today.revision}
+        muted={today.muted}
+        apply={apply}
+        onBack={() => setView("today")}
+      />
+    );
   }
 
   const habits = liveHabits(today, now);

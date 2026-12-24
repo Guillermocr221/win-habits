@@ -25,6 +25,7 @@ const MAX_GAP_MS: i64 = 120_000;
 const SCHEMA: &str = include_str!("../migrations/0001_schema.sql");
 const PRESETS: &str = include_str!("../migrations/0002_presets.sql");
 const UNITS_SETTINGS: &str = include_str!("../migrations/0003_units_settings.sql");
+const REMINDERS: &str = include_str!("../migrations/0004_reminders.sql");
 
 pub fn migrations() -> Vec<Migration> {
     let up = |version, description, sql| Migration {
@@ -37,6 +38,7 @@ pub fn migrations() -> Vec<Migration> {
         up(1, "esquema inicial", SCHEMA),
         up(2, "hábitos predefinidos", PRESETS),
         up(3, "unidad por registro y ajustes", UNITS_SETTINGS),
+        up(4, "recordatorios", REMINDERS),
     ]
 }
 
@@ -66,6 +68,8 @@ pub struct Today {
     pub date: NaiveDate,
     /// Falso hasta que se eligen los hábitos en el primer inicio.
     pub onboarded: bool,
+    /// Los recordatorios están silenciados por hoy.
+    pub muted: bool,
     pub habits: Vec<HabitDay>,
     pub timer: Option<TimerSession>,
 }
@@ -171,6 +175,7 @@ impl<Tz: TimeZone> Store<Tz> {
         .await?;
         let timer = session(&mut tx).await?;
         let onboarded = habits::onboarded(&mut tx).await?;
+        let muted = habits::muted(&mut tx, &date.to_string()).await?;
         tx.commit().await?;
 
         *revision += 1;
@@ -178,6 +183,7 @@ impl<Tz: TimeZone> Store<Tz> {
             revision: *revision,
             date,
             onboarded,
+            muted,
             habits,
             timer,
         })
@@ -197,6 +203,43 @@ impl<Tz: TimeZone> Store<Tz> {
         .bind(from.to_string())
         .fetch_all(&self.pool)
         .await
+    }
+
+    /// Instante del próximo recordatorio de los hábitos activos.
+    pub async fn next_reminder(&self, now: i64) -> Result<Option<i64>> {
+        Ok(self
+            .list_habits()
+            .await?
+            .into_iter()
+            .filter(|habit| habit.active && !habit.archived)
+            .filter_map(|habit| habit.reminder?.0.next_after(now, &self.tz))
+            .min())
+    }
+
+    /// Hábitos de los que toca avisar: con un recordatorio entre `last` y `now`,
+    /// sin la meta cumplida y sin su temporizador en marcha.
+    pub async fn due_reminders(&self, last: i64, now: i64) -> Result<Vec<HabitDay>> {
+        let today = self.today(now).await?;
+        if today.muted {
+            return Ok(Vec::new());
+        }
+        let due: Vec<i64> = self
+            .list_habits()
+            .await?
+            .into_iter()
+            .filter(|h| {
+                h.reminder
+                    .as_ref()
+                    .is_some_and(|r| r.is_due(last, now, &self.tz))
+            })
+            .map(|h| h.id)
+            .collect();
+        let running = today.timer.map(|timer| timer.habit_id);
+        Ok(today
+            .habits
+            .into_iter()
+            .filter(|h| due.contains(&h.id) && h.value < h.goal && Some(h.id) != running)
+            .collect())
     }
 
     /// Suma a los registros el tiempo desde el último guardado, repartido por

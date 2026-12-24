@@ -1,9 +1,12 @@
 //! Lista de hábitos: crear, editar, activar, ordenar y archivar.
 
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, SqliteConnection, SqlitePool};
+use sqlx::{FromRow, SqliteConnection, SqlitePool, types::Json};
 
-use crate::store::{Result, invalid};
+use crate::{
+    reminders::Reminder,
+    store::{Result, invalid},
+};
 
 const MAX_NAME: usize = 40;
 const MAX_UNIT: usize = 16;
@@ -19,6 +22,7 @@ pub struct Habit {
     pub step: f64,
     pub active: bool,
     pub archived: bool,
+    pub reminder: Option<Json<Reminder>>,
 }
 
 /// Meta y unidad de un hábito.
@@ -47,6 +51,7 @@ pub enum HabitsChange {
         icon: String,
         kind: String,
         target: Target,
+        reminder: Option<Reminder>,
     },
     /// El tipo no se puede cambiar: sus registros dejarían de tener sentido.
     Update {
@@ -54,6 +59,7 @@ pub enum HabitsChange {
         name: String,
         icon: String,
         target: Target,
+        reminder: Option<Reminder>,
     },
     SetActive {
         habit: i64,
@@ -66,6 +72,10 @@ pub enum HabitsChange {
     Reorder {
         habits: Vec<i64>,
     },
+    /// Silencia todos los recordatorios hasta mañana.
+    SetMuted {
+        muted: bool,
+    },
     /// Cierra la pantalla del primer inicio.
     Onboard {
         choices: Vec<Choice>,
@@ -74,7 +84,7 @@ pub enum HabitsChange {
 
 pub async fn list(pool: &SqlitePool) -> Result<Vec<Habit>> {
     sqlx::query_as(
-        "SELECT id, name, icon, kind, unit, goal, step, active, archived
+        "SELECT id, name, icon, kind, unit, goal, step, active, archived, reminder
          FROM habits ORDER BY position, id",
     )
     .fetch_all(pool)
@@ -87,6 +97,15 @@ pub async fn onboarded(conn: &mut SqliteConnection) -> Result<bool> {
         .await
 }
 
+pub async fn muted(conn: &mut SqliteConnection, date: &str) -> Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'muted_on' AND value = ?)",
+    )
+    .bind(date)
+    .fetch_one(conn)
+    .await
+}
+
 pub async fn apply(conn: &mut SqliteConnection, date: &str, change: HabitsChange) -> Result<()> {
     match change {
         HabitsChange::Create {
@@ -94,11 +113,12 @@ pub async fn apply(conn: &mut SqliteConnection, date: &str, change: HabitsChange
             icon,
             kind,
             target,
+            reminder,
         } => {
             let target = check(target)?;
             sqlx::query(
-                "INSERT INTO habits (name, icon, kind, unit, goal, step, position)
-                 SELECT ?, ?, ?, ?, ?, ?, COALESCE(MAX(position), 0) + 1 FROM habits",
+                "INSERT INTO habits (name, icon, kind, unit, goal, step, reminder, position)
+                 SELECT ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(position), 0) + 1 FROM habits",
             )
             .bind(text(&name, MAX_NAME)?)
             .bind(icon)
@@ -106,6 +126,7 @@ pub async fn apply(conn: &mut SqliteConnection, date: &str, change: HabitsChange
             .bind(target.unit)
             .bind(target.goal)
             .bind(target.step)
+            .bind(check_reminder(reminder)?)
             .execute(conn)
             .await?;
         }
@@ -114,10 +135,12 @@ pub async fn apply(conn: &mut SqliteConnection, date: &str, change: HabitsChange
             name,
             icon,
             target,
+            reminder,
         } => {
-            sqlx::query("UPDATE habits SET name = ?, icon = ? WHERE id = ?")
+            sqlx::query("UPDATE habits SET name = ?, icon = ?, reminder = ? WHERE id = ?")
                 .bind(text(&name, MAX_NAME)?)
                 .bind(icon)
+                .bind(check_reminder(reminder)?)
                 .bind(habit)
                 .execute(&mut *conn)
                 .await?;
@@ -143,6 +166,13 @@ pub async fn apply(conn: &mut SqliteConnection, date: &str, change: HabitsChange
                     .execute(&mut *conn)
                     .await?;
             }
+        }
+        HabitsChange::SetMuted { muted } => {
+            // Se guarda la fecha: mañana deja de tener efecto por sí solo.
+            sqlx::query("INSERT OR REPLACE INTO settings (key, value) VALUES ('muted_on', ?)")
+                .bind(if muted { date } else { "" })
+                .execute(conn)
+                .await?;
         }
         HabitsChange::Onboard { choices } => {
             for choice in choices {
@@ -222,6 +252,13 @@ fn text(value: &str, max: usize) -> Result<String> {
     Ok(value.to_owned())
 }
 
+fn check_reminder(reminder: Option<Reminder>) -> Result<Option<Json<Reminder>>> {
+    match reminder {
+        Some(reminder) if !reminder.is_valid() => Err(invalid("recordatorio no válido")),
+        reminder => Ok(reminder.map(Json)),
+    }
+}
+
 fn check(target: Target) -> Result<Target> {
     let positive = |n: f64| n.is_finite() && n > 0.0;
     let unit = target.unit.trim().to_owned();
@@ -277,6 +314,7 @@ mod tests {
             name: "Beber agua".into(),
             icon: "glass-water".into(),
             target,
+            reminder: None,
         }
     }
 
@@ -351,6 +389,7 @@ mod tests {
             icon: "pill".into(),
             kind: "counter".into(),
             target: target(goal, 1.0, "veces", 1.0),
+            reminder: None,
         };
         let today = apply(&store, at(24, 10, 0, 0), create("  Vitaminas ", 2.0)).await;
         let last = today.habits.last().unwrap();
@@ -486,5 +525,92 @@ mod tests {
                 .iter()
                 .all(|e| e.date != "2026-12-22")
         );
+    }
+
+    fn remind_water(at: u32) -> HabitsChange {
+        HabitsChange::Update {
+            habit: WATER,
+            name: "Beber agua".into(),
+            icon: "glass-water".into(),
+            target: target(2.0, 1.0, "vasos", 1.0),
+            reminder: Some(Reminder::Fixed { at }),
+        }
+    }
+
+    #[tokio::test]
+    async fn reminder_fires_until_the_goal_is_met() {
+        let store = store().await;
+        let (before, now) = (at(24, 9, 0, 0), at(24, 10, 0, 0));
+        assert_eq!(store.next_reminder(before).await.unwrap(), None);
+        apply(&store, before, remind_water(600)).await;
+        assert_eq!(store.next_reminder(before).await.unwrap(), Some(now));
+
+        let due = || async { store.due_reminders(before, now).await.unwrap().len() };
+        assert_eq!(due().await, 1);
+        drink(&store, now, 1).await;
+        assert_eq!(due().await, 1);
+        drink(&store, now, 1).await;
+        assert_eq!(due().await, 0);
+        // Al día siguiente vuelve a avisar.
+        let tomorrow = at(25, 10, 0, 0);
+        assert_eq!(store.due_reminders(now, tomorrow).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn muting_lasts_only_today() {
+        let store = store().await;
+        let (before, now) = (at(24, 9, 0, 0), at(24, 10, 0, 0));
+        apply(&store, before, remind_water(600)).await;
+        assert!(
+            apply(&store, before, HabitsChange::SetMuted { muted: true })
+                .await
+                .muted
+        );
+        assert!(store.due_reminders(before, now).await.unwrap().is_empty());
+        let tomorrow = store.due_reminders(now, at(25, 10, 0, 0)).await.unwrap();
+        assert_eq!(tomorrow.len(), 1);
+
+        apply(&store, now, HabitsChange::SetMuted { muted: true }).await;
+        assert!(
+            !apply(&store, now, HabitsChange::SetMuted { muted: false })
+                .await
+                .muted
+        );
+    }
+
+    #[tokio::test]
+    async fn inactive_or_running_habits_do_not_remind() {
+        let store = store().await;
+        let (before, now) = (at(24, 9, 59, 0), at(24, 10, 0, 0));
+        apply(&store, before, remind_water(600)).await;
+        let read = HabitsChange::Update {
+            habit: READ,
+            name: "Leer".into(),
+            icon: "book-open".into(),
+            target: target(1200.0, 1.0, "min", 1.0),
+            reminder: Some(Reminder::Fixed { at: 600 }),
+        };
+        apply(&store, before, read).await;
+        assert_eq!(store.due_reminders(before, now).await.unwrap().len(), 2);
+
+        store
+            .apply(before, Change::StartTimer { habit: READ })
+            .await
+            .unwrap();
+        let off = HabitsChange::SetActive {
+            habit: WATER,
+            active: false,
+        };
+        apply(&store, before, off).await;
+        assert!(store.due_reminders(before, now).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn invalid_reminder_is_rejected() {
+        let store = store().await;
+        let now = at(24, 9, 0, 0);
+        let change = Change::Habits(remind_water(1440));
+        assert!(store.apply(now, change).await.is_err());
+        assert_eq!(store.next_reminder(now).await.unwrap(), None);
     }
 }

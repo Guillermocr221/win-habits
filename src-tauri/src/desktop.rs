@@ -122,6 +122,8 @@ pub fn adopt(hwnd: HWND) {
     let _ = unsafe { SetWindowSubclass(hwnd, Some(widget_proc), 1, 0) };
     apply_style(hwnd);
     restack();
+    // Al iniciar sesión, el escritorio puede no existir todavía.
+    schedule_restack();
 }
 
 unsafe extern "system" fn widget_proc(
