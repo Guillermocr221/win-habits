@@ -31,6 +31,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Los campos ya tienen borde: el foco lo sustituye. */
+input:focus-visible {
+  outline-width: 1px;
+  outline-offset: -1px;
+}
+
 @utility label-mono {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -48,6 +54,11 @@ body {
     100% 100%,
     34px 34px,
     34px 34px;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #333 transparent;
 }
 
 @utility scrollbar-none {

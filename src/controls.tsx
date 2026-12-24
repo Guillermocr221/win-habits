@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Minus, Pause, Play, Plus, RotateCcw } from "lucide-react";
 import { formatNumber, isMet } from "./habit";
 import type { Habit } from "./types";
-import type { Run } from "./useToday";
-
-const primary =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition-opacity hover:opacity-85 active:opacity-70";
-const outline =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm font-medium text-ink transition-colors hover:border-muted active:bg-line disabled:opacity-40 disabled:hover:border-line";
+import { IconButton, outline, parseNumber, primary } from "./ui";
+import type { Apply } from "./useToday";
 
 interface Props {
   habit: Habit;
   running: boolean;
-  run: Run;
+  apply: Apply;
 }
 
 export function HabitControl(props: Props) {
@@ -28,61 +24,51 @@ export function HabitControl(props: Props) {
   }
 }
 
-function IconButton(props: {
-  label: string;
-  className: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  const { label, className, children, ...rest } = props;
-  return (
-    <button type="button" aria-label={label} title={label} className={`${className} w-10 px-0!`} {...rest}>
-      {children}
-    </button>
-  );
-}
-
-function Counter({ habit, run }: Props) {
-  const step = (direction: number) => run("step_counter", { habit: habit.id, direction });
+function Counter({ habit, apply }: Props) {
+  const step = (direction: 1 | -1) => void apply({ type: "step", habit: habit.id, direction });
   const amount = `${formatNumber(habit.step)} ${habit.unit}`.trimEnd();
   return (
     <>
       <IconButton
         label={`Restar ${amount}`}
-        className={outline}
+        className={`${outline} w-10 px-0!`}
         disabled={habit.value <= 0}
         onClick={() => step(-1)}
       >
         <Minus size={18} aria-hidden />
       </IconButton>
-      <IconButton label={`Sumar ${amount}`} className={primary} onClick={() => step(1)}>
+      <IconButton
+        label={`Sumar ${amount}`}
+        className={`${primary} ${habit.step === 1 ? "w-10 px-0!" : "gap-1! px-4! tabular-nums"}`}
+        onClick={() => step(1)}
+      >
         <Plus size={18} aria-hidden />
+        {habit.step !== 1 && formatNumber(habit.step)}
       </IconButton>
     </>
   );
 }
 
-function Timer({ habit, running, run }: Props) {
+function Timer({ habit, running, apply }: Props) {
   return (
     <>
       <IconButton
         label="Reiniciar"
-        className={outline}
+        className={`${outline} w-10 px-0!`}
         disabled={habit.value <= 0}
-        onClick={() => run("reset_timer", { habit: habit.id })}
+        onClick={() => void apply({ type: "resetTimer", habit: habit.id })}
       >
         <RotateCcw size={16} aria-hidden />
       </IconButton>
       {running ? (
-        <button type="button" className={`${primary} w-30`} onClick={() => run("pause_timer")}>
+        <button type="button" className={`${primary} w-30`} onClick={() => void apply({ type: "pauseTimer" })}>
           <Pause size={16} aria-hidden /> Pausar
         </button>
       ) : (
         <button
           type="button"
           className={`${primary} w-30`}
-          onClick={() => run("start_timer", { habit: habit.id })}
+          onClick={() => void apply({ type: "startTimer", habit: habit.id })}
         >
           <Play size={16} aria-hidden /> Iniciar
         </button>
@@ -91,14 +77,14 @@ function Timer({ habit, running, run }: Props) {
   );
 }
 
-function Toggle({ habit, run }: Props) {
+function Toggle({ habit, apply }: Props) {
   const done = isMet(habit);
   return (
     <button
       type="button"
       aria-pressed={done}
       className={done ? outline : primary}
-      onClick={() => run("toggle_check", { habit: habit.id })}
+      onClick={() => void apply({ type: "toggle", habit: habit.id })}
     >
       {done && <Check size={16} className="text-accent" aria-hidden />}
       {done ? "Hecho" : "Marcar como hecho"}
@@ -106,14 +92,8 @@ function Toggle({ habit, run }: Props) {
   );
 }
 
-function parseAmount(text: string) {
-  const clean = text.trim().replace(",", ".");
-  const value = Number(clean);
-  return clean !== "" && Number.isFinite(value) && value >= 0 ? value : null;
-}
-
 /** Campo que reemplaza el total del día. Guarda al dejar de escribir, sin esperar a Enter. */
-function Amount({ habit, run }: Props) {
+function Amount({ habit, apply }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<number | undefined>(undefined);
 
@@ -121,8 +101,10 @@ function Amount({ habit, run }: Props) {
 
   const save = (text: string) => {
     clearTimeout(pending.current);
-    const value = parseAmount(text);
-    if (value !== null && value !== habit.value) run("set_amount", { habit: habit.id, value });
+    const value = parseNumber(text);
+    if (value !== null && value !== habit.value) {
+      void apply({ type: "setAmount", habit: habit.id, value });
+    }
   };
 
   return (

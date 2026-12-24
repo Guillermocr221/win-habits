@@ -9,6 +9,7 @@ use tauri_plugin_sql::{DbInstances, DbPool};
 
 use crate::{
     days,
+    habits::Habit,
     store::{Change, DB_URL, FLUSH_MS, Store, Today},
     system::{self, Timer},
 };
@@ -101,73 +102,30 @@ fn sync_flush(app: &AppHandle, today: &Today) {
     });
 }
 
-async fn apply(app: &AppHandle, store: &AppStore, change: Change) -> Result<Today, String> {
-    let today = store
-        .apply(now(), change)
-        .await
-        .map_err(|error| error.to_string())?;
-    sync_flush(app, &today);
-    Ok(today)
-}
+type Reply<T> = Result<T, String>;
 
 #[tauri::command]
-pub async fn get_today(app: AppHandle, store: State<'_, AppStore>) -> Result<Today, String> {
-    let today = store
-        .today(now())
-        .await
-        .map_err(|error| error.to_string())?;
+pub async fn get_today(app: AppHandle, store: State<'_, AppStore>) -> Reply<Today> {
+    let today = store.today(now()).await.map_err(|e| e.to_string())?;
     sync_flush(&app, &today);
     Ok(today)
 }
 
 #[tauri::command]
-pub async fn step_counter(
+pub async fn apply_change(
     app: AppHandle,
     store: State<'_, AppStore>,
-    habit: i64,
-    direction: i8,
-) -> Result<Today, String> {
-    apply(&app, &store, Change::Step { habit, direction }).await
+    change: Change,
+) -> Reply<Today> {
+    let today = store
+        .apply(now(), change)
+        .await
+        .map_err(|e| e.to_string())?;
+    sync_flush(&app, &today);
+    Ok(today)
 }
 
 #[tauri::command]
-pub async fn toggle_check(
-    app: AppHandle,
-    store: State<'_, AppStore>,
-    habit: i64,
-) -> Result<Today, String> {
-    apply(&app, &store, Change::Toggle { habit }).await
-}
-
-#[tauri::command]
-pub async fn set_amount(
-    app: AppHandle,
-    store: State<'_, AppStore>,
-    habit: i64,
-    value: f64,
-) -> Result<Today, String> {
-    apply(&app, &store, Change::SetAmount { habit, value }).await
-}
-
-#[tauri::command]
-pub async fn start_timer(
-    app: AppHandle,
-    store: State<'_, AppStore>,
-    habit: i64,
-) -> Result<Today, String> {
-    apply(&app, &store, Change::StartTimer { habit }).await
-}
-
-#[tauri::command]
-pub async fn pause_timer(app: AppHandle, store: State<'_, AppStore>) -> Result<Today, String> {
-    apply(&app, &store, Change::PauseTimer).await
-}
-
-#[tauri::command]
-pub async fn reset_timer(
-    app: AppHandle,
-    store: State<'_, AppStore>,
-    habit: i64,
-) -> Result<Today, String> {
-    apply(&app, &store, Change::ResetTimer { habit }).await
+pub async fn list_habits(store: State<'_, AppStore>) -> Reply<Vec<Habit>> {
+    store.list_habits().await.map_err(|e| e.to_string())
 }

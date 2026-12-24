@@ -1,5 +1,6 @@
 mod days;
 mod desktop;
+mod habits;
 mod journal;
 mod placement;
 mod settings;
@@ -60,12 +61,8 @@ pub fn run() {
             start_drag,
             focus_widget,
             journal::get_today,
-            journal::step_counter,
-            journal::toggle_check,
-            journal::set_amount,
-            journal::start_timer,
-            journal::pause_timer,
-            journal::reset_timer
+            journal::apply_change,
+            journal::list_habits
         ])
         .setup(|app| {
             let app = app.handle();

@@ -4,12 +4,15 @@
 use std::collections::HashSet;
 
 use chrono::{NaiveDate, TimeZone};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqliteConnection, SqlitePool};
 use tauri::async_runtime::Mutex;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
-use crate::days::{local_day, split_by_day};
+use crate::{
+    days::{local_day, split_by_day},
+    habits::{self, Habit, HabitsChange},
+};
 
 pub const DB_URL: &str = "sqlite:habits.db";
 
@@ -21,6 +24,7 @@ const MAX_GAP_MS: i64 = 120_000;
 
 const SCHEMA: &str = include_str!("../migrations/0001_schema.sql");
 const PRESETS: &str = include_str!("../migrations/0002_presets.sql");
+const UNITS_SETTINGS: &str = include_str!("../migrations/0003_units_settings.sql");
 
 pub fn migrations() -> Vec<Migration> {
     let up = |version, description, sql| Migration {
@@ -32,6 +36,7 @@ pub fn migrations() -> Vec<Migration> {
     vec![
         up(1, "esquema inicial", SCHEMA),
         up(2, "hábitos predefinidos", PRESETS),
+        up(3, "unidad por registro y ajustes", UNITS_SETTINGS),
     ]
 }
 
@@ -59,11 +64,15 @@ pub struct Today {
     /// Crece con cada lectura; la interfaz descarta respuestas atrasadas.
     pub revision: u64,
     pub date: NaiveDate,
+    /// Falso hasta que se eligen los hábitos en el primer inicio.
+    pub onboarded: bool,
     pub habits: Vec<HabitDay>,
     pub timer: Option<TimerSession>,
 }
 
-/// Un cambio sobre el registro de hoy.
+/// Todo lo que la interfaz puede cambiar.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
 pub enum Change {
     /// Suma (`+1`) o resta (`-1`) un incremento de un contador.
     Step {
@@ -84,9 +93,11 @@ pub enum Change {
     ResetTimer {
         habit: i64,
     },
+    #[serde(untagged)]
+    Habits(HabitsChange),
 }
 
-type Result<T> = std::result::Result<T, sqlx::Error>;
+pub type Result<T> = std::result::Result<T, sqlx::Error>;
 
 pub struct Store<Tz> {
     pool: SqlitePool,
@@ -133,19 +144,14 @@ impl<Tz: TimeZone> Store<Tz> {
         let mut tx = self.pool.begin().await?;
 
         self.settle_timer(&mut tx, now).await?;
-        // Así el día queda registrado aunque no se complete ningún hábito.
-        sqlx::query(
-            "INSERT OR IGNORE INTO entries (habit_id, date, goal)
-             SELECT id, ?, goal FROM habits WHERE active AND NOT archived",
-        )
-        .bind(date.to_string())
-        .execute(&mut *tx)
-        .await?;
+        ensure_entries(&mut tx, &date.to_string()).await?;
         if let Some(change) = change {
             apply_change(&mut tx, &date.to_string(), now, change).await?;
+            // El cambio puede haber creado o activado hábitos.
+            ensure_entries(&mut tx, &date.to_string()).await?;
         }
         let habits = sqlx::query_as::<_, HabitDay>(
-            "SELECT h.id, h.name, h.icon, h.kind, h.unit, h.step, e.value, e.goal
+            "SELECT h.id, h.name, h.icon, h.kind, e.unit, h.step, e.value, e.goal
              FROM habits h JOIN entries e ON e.habit_id = h.id AND e.date = ?
              WHERE h.active AND NOT h.archived
              ORDER BY h.position, h.id",
@@ -154,15 +160,22 @@ impl<Tz: TimeZone> Store<Tz> {
         .fetch_all(&mut *tx)
         .await?;
         let timer = session(&mut tx).await?;
+        let onboarded = habits::onboarded(&mut tx).await?;
         tx.commit().await?;
 
         *revision += 1;
         Ok(Today {
             revision: *revision,
             date,
+            onboarded,
             habits,
             timer,
         })
+    }
+
+    /// Todos los hábitos, también los inactivos y archivados.
+    pub async fn list_habits(&self) -> Result<Vec<Habit>> {
+        habits::list(&self.pool).await
     }
 
     /// Suma a los registros el tiempo desde el último guardado, repartido por
@@ -176,8 +189,8 @@ impl<Tz: TimeZone> Store<Tz> {
         }
         for (date, ms) in split_by_day(timer.counted_until, now, &self.tz) {
             sqlx::query(
-                "INSERT INTO entries (habit_id, date, value, goal)
-                 SELECT id, ?, ?, goal FROM habits WHERE id = ?
+                "INSERT INTO entries (habit_id, date, value, goal, unit)
+                 SELECT id, ?, ?, goal, unit FROM habits WHERE id = ?
                  ON CONFLICT DO UPDATE SET value = value + excluded.value",
             )
             .bind(date.to_string())
@@ -206,6 +219,19 @@ impl<Tz: TimeZone> Store<Tz> {
     }
 }
 
+/// Crea los registros de los hábitos activos. Así el día cuenta en el historial
+/// aunque no se complete ninguno.
+async fn ensure_entries(conn: &mut SqliteConnection, date: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT OR IGNORE INTO entries (habit_id, date, goal, unit)
+         SELECT id, ?, goal, unit FROM habits WHERE active AND NOT archived",
+    )
+    .bind(date)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 async fn session(conn: &mut SqliteConnection) -> Result<Option<TimerSession>> {
     sqlx::query_as("SELECT habit_id, counted_until FROM timer_session")
         .fetch_optional(conn)
@@ -219,6 +245,10 @@ async fn stop_timer(conn: &mut SqliteConnection) -> Result<()> {
     Ok(())
 }
 
+pub fn invalid(message: &str) -> sqlx::Error {
+    sqlx::Error::Protocol(message.into())
+}
+
 async fn apply_change(
     conn: &mut SqliteConnection,
     date: &str,
@@ -226,6 +256,7 @@ async fn apply_change(
     change: Change,
 ) -> Result<()> {
     match change {
+        Change::Habits(change) => habits::apply(conn, date, change).await?,
         Change::Step { habit, direction } => {
             // ROUND evita restos como 0.30000000000000004 con incrementos decimales.
             sqlx::query(
@@ -252,7 +283,7 @@ async fn apply_change(
         }
         Change::SetAmount { habit, value } => {
             if !value.is_finite() || value < 0.0 {
-                return Err(sqlx::Error::Protocol("cantidad no válida".into()));
+                return Err(invalid("cantidad no válida"));
             }
             sqlx::query(
                 "UPDATE entries SET value = ? FROM habits h
@@ -295,40 +326,56 @@ async fn apply_change(
 }
 
 #[cfg(test)]
-mod tests {
+pub mod testing {
     use chrono_tz::{America::Lima, Tz};
     use sqlx::sqlite::SqlitePoolOptions;
 
     use super::*;
 
-    const WATER: i64 = 1;
-    const WALK: i64 = 2;
-    const READ: i64 = 3;
-    const STRETCH: i64 = 4;
-    const SLEEP: i64 = 7;
-
-    async fn store() -> Store<Tz> {
+    pub async fn store() -> Store<Tz> {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::raw_sql(SCHEMA).execute(&pool).await.unwrap();
-        sqlx::raw_sql(PRESETS).execute(&pool).await.unwrap();
+        for migration in migrations() {
+            sqlx::raw_sql(migration.sql).execute(&pool).await.unwrap();
+        }
         Store::new(pool, Lima)
     }
 
-    fn at(d: u32, h: u32, m: u32, s: u32) -> i64 {
+    /// Instante de diciembre de 2026 en Lima.
+    pub fn at(d: u32, h: u32, m: u32, s: u32) -> i64 {
         Lima.with_ymd_and_hms(2026, 12, d, h, m, s)
             .unwrap()
             .timestamp_millis()
     }
 
     impl Today {
-        fn value(&self, id: i64) -> f64 {
-            self.habits.iter().find(|h| h.id == id).unwrap().value
+        pub fn habit(&self, id: i64) -> Option<&HabitDay> {
+            self.habits.iter().find(|h| h.id == id)
+        }
+
+        pub fn value(&self, id: i64) -> f64 {
+            self.habit(id).unwrap().value
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono_tz::Tz;
+
+    use super::{
+        testing::{at, store},
+        *,
+    };
+
+    const WATER: i64 = 1;
+    const WALK: i64 = 2;
+    const READ: i64 = 3;
+    const STRETCH: i64 = 4;
+    const SLEEP: i64 = 7;
 
     /// Avanza el reloj guardando cada 30 s, como la app en marcha.
     async fn run_until(store: &Store<Tz>, from: i64, to: i64) -> Today {

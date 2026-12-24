@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Today } from "./types";
+import type { Change, HabitConfig, Today } from "./types";
 
-export type Run = (command: string, args?: Record<string, unknown>) => void;
+/** Aplica un cambio. Devuelve si se guardó. */
+export type Apply = (change: Change) => Promise<boolean>;
 
-/** Estado de hoy. Los datos viven en Rust; cada comando devuelve el estado nuevo. */
+/** Estado de hoy. Los datos viven en Rust; cada cambio devuelve el estado nuevo. */
 export function useToday() {
   const [today, setToday] = useState<Today | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -16,23 +17,30 @@ export function useToday() {
     setToday((prev) => (prev && prev.revision > next.revision ? prev : next));
   }, []);
 
-  const run = useCallback<Run>(
-    (command, args) => {
-      invoke<Today>(command, args).then(accept, (reason) => {
-        console.error(command, reason);
+  const apply = useCallback<Apply>(
+    async (change) => {
+      try {
+        accept(await invoke<Today>("apply_change", { change }));
+        return true;
+      } catch (reason) {
+        console.error(change.type, reason);
         setError("No se pudo guardar el cambio");
-      });
+        return false;
+      }
     },
     [accept],
   );
 
   useEffect(() => {
     const unlisten = listen<Today>("today", (event) => accept(event.payload));
-    run("get_today");
+    invoke<Today>("get_today").then(accept, (reason) => {
+      console.error(reason);
+      setError("No se pudieron leer los datos");
+    });
     return () => void unlisten.then((stop) => stop());
-  }, [accept, run]);
+  }, [accept]);
 
-  return { today, error, run };
+  return { today, error, apply };
 }
 
 /** Hora actual, actualizada cada segundo solo mientras `running` sea cierto. */
@@ -46,4 +54,20 @@ export function useNow(running: boolean) {
     return () => clearInterval(id);
   }, [running]);
   return now;
+}
+
+/** Lista completa de hábitos. Se vuelve a leer cuando cambia `revision`. */
+export function useHabits(revision: number) {
+  const [habits, setHabits] = useState<HabitConfig[] | null>(null);
+  useEffect(() => {
+    let current = true;
+    invoke<HabitConfig[]>("list_habits").then(
+      (list) => current && setHabits(list),
+      (reason) => console.error(reason),
+    );
+    return () => {
+      current = false;
+    };
+  }, [revision]);
+  return habits;
 }

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Carousel } from "./Carousel";
 import { HabitControl } from "./controls";
 import { goalText, isMet, progress, progressLabel, valueText } from "./habit";
@@ -6,18 +5,24 @@ import { HabitIcon } from "./icons";
 import { Indicators } from "./Indicators";
 import { Ring } from "./Ring";
 import type { Habit, TimerSession } from "./types";
-import type { Run } from "./useToday";
+import type { Apply } from "./useToday";
 
 interface Props {
   date: string;
   habits: Habit[];
   timer: TimerSession | null;
-  run: Run;
+  /** Hábito a la vista; `null` es el primero. */
+  selected: number | null;
+  onSelect: (habit: number) => void;
+  apply: Apply;
 }
 
-export function TodayView({ date, habits, timer, run }: Props) {
-  const [selected, setSelected] = useState(0);
-  const index = Math.min(selected, habits.length - 1);
+export function TodayView({ date, habits, timer, selected, onSelect, apply }: Props) {
+  const index = Math.max(
+    0,
+    habits.findIndex((h) => h.id === selected),
+  );
+  const select = (i: number) => onSelect(habits[i].id);
 
   if (habits.length === 0) {
     return <p className="m-auto text-sm text-muted">No hay hábitos activos</p>;
@@ -28,16 +33,16 @@ export function TodayView({ date, habits, timer, run }: Props) {
       <main className="backdrop min-h-0 flex-1">
         <Carousel
           index={index}
-          onIndex={setSelected}
+          onIndex={select}
           slides={habits.map((habit) => ({
             // Al cambiar el día se descarta lo que se estuviera escribiendo.
             key: `${date}-${habit.id}`,
             label: habit.name,
-            content: <HabitSlide habit={habit} running={timer?.habitId === habit.id} run={run} />,
+            content: <HabitSlide habit={habit} running={timer?.habitId === habit.id} apply={apply} />,
           }))}
         />
       </main>
-      <Indicators habits={habits} index={index} onIndex={setSelected} />
+      <Indicators habits={habits} index={index} onIndex={select} />
     </>
   );
 }
@@ -48,7 +53,8 @@ function valueSize(value: string) {
   return value.length > 4 ? "text-4xl" : "text-5xl";
 }
 
-function HabitSlide({ habit, running, run }: { habit: Habit; running: boolean; run: Run }) {
+function HabitSlide(props: { habit: Habit; running: boolean; apply: Apply }) {
+  const { habit, running, apply } = props;
   const value = valueText(habit);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5">
@@ -78,7 +84,7 @@ function HabitSlide({ habit, running, run }: { habit: Habit; running: boolean; r
         </Ring>
       </div>
       <div className="flex h-10 items-center gap-3">
-        <HabitControl habit={habit} running={running} run={run} />
+        <HabitControl habit={habit} running={running} apply={apply} />
       </div>
     </div>
   );

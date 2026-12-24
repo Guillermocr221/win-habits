@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { ChevronLeft } from "lucide-react";
+import { ghost, IconButton } from "./ui";
 
 const dateFormat = new Intl.DateTimeFormat("es", {
   weekday: "long",
@@ -9,18 +11,19 @@ const dateFormat = new Intl.DateTimeFormat("es", {
 });
 
 /** `date` llega como AAAA-MM-DD, ya en fecha local. */
-function formatDate(date: string) {
+export function formatDate(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   return dateFormat.format(new Date(year, month - 1, day));
 }
 
 interface Props {
-  date?: string;
-  met: number;
-  total: number;
+  title: string;
+  onBack?: () => void;
+  children?: ReactNode;
 }
 
-export function Header({ date, met, total }: Props) {
+/** Cabecera de todas las vistas: es la zona desde la que se arrastra el widget. */
+export function Header({ title, onBack, children }: Props) {
   const [locked, setLocked] = useState(false);
 
   useEffect(() => {
@@ -32,19 +35,17 @@ export function Header({ date, met, total }: Props) {
   return (
     <header
       onPointerDown={(e) => {
-        if (e.button === 0) void invoke("start_drag");
+        if (e.button === 0 && !(e.target as Element).closest("button")) void invoke("start_drag");
       }}
-      className={`flex h-10 shrink-0 items-center justify-between border-b border-line px-4 ${locked ? "" : "cursor-move"}`}
+      className={`flex h-10 shrink-0 items-center gap-1 border-b border-line pr-2 ${onBack ? "pl-1" : "pl-4"} ${locked ? "" : "cursor-move"}`}
     >
-      <h1 className="label-mono text-muted">{date && formatDate(date)}</h1>
-      {total > 0 && (
-        <p
-          className={`label-mono tabular-nums ${met === total ? "text-accent" : "text-ink"}`}
-          aria-label={`${met} de ${total} metas cumplidas`}
-        >
-          {met}/{total}
-        </p>
+      {onBack && (
+        <IconButton label="Volver" className={`${ghost} size-8`} onClick={onBack}>
+          <ChevronLeft size={18} strokeWidth={1.5} aria-hidden />
+        </IconButton>
       )}
+      <h1 className="label-mono mr-auto truncate text-muted">{title}</h1>
+      {children}
     </header>
   );
 }
