@@ -5,7 +5,7 @@
   <p><a href="https://github.com/Guillermocr221/win-habits/releases/latest"><b>Descargar para Windows</b></a></p>
 </div>
 
-![Las tres vistas del widget: el progreso de hoy, el historial de 15 semanas y la lista de hábitos](docs/vistas.png)
+![Los tres tamaños del widget en varios colores: grande con la racha y el historial del hábito, normal y la barra mini](docs/vistas.png)
 
 ## Qué es
 
@@ -30,6 +30,8 @@ Necesitas Windows 11.
 1. Descarga `habit-widget_x.y.z_x64-setup.exe` desde [la última versión](https://github.com/Guillermocr221/win-habits/releases/latest).
 2. Ejecútalo. Se instala solo para tu usuario, sin permisos de administrador.
 3. Abre **habit-widget** desde el menú Inicio y elige tus hábitos.
+
+Para actualizar, ejecuta el instalador nuevo encima. Tus hábitos y registros se conservan.
 
 El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Para continuar, elige **Más información › Ejecutar de todas formas**.
 

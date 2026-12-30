@@ -1,6 +1,6 @@
 # Publicar una versión
 
-Los ejemplos usan `0.2.0`. Para la primera versión, `0.1.0`, el número ya está puesto: empieza en el paso 2.
+Los ejemplos usan `0.2.0`, cuyo número ya está puesto. Para la siguiente, cámbialo en los ejemplos y en las notas del final.
 
 ## 1. Cambiar el número de versión
 
@@ -9,6 +9,8 @@ Tiene que ser el mismo en tres archivos:
 - `src-tauri/tauri.conf.json`, en `version` (da nombre al instalador)
 - `src-tauri/Cargo.toml`, en `version`
 - `package.json`, en `version`
+
+Los archivos `Cargo.lock` y `package-lock.json` se actualizan solos en el paso 2.
 
 Usa `0.1.1` si solo corriges errores y `0.2.0` si añades funciones. Las migraciones de `src-tauri/migrations` que ya se publicaron no se modifican: si cambia la base de datos, añade un archivo nuevo.
 
@@ -57,16 +59,17 @@ Para incluir la huella del archivo en las notas:
 (Get-FileHash src-tauri\target\release\bundle\nsis\habit-widget_0.2.0_x64-setup.exe).Hash
 ```
 
-## Notas para la 0.1.0
+## Notas para la 0.2.0
 
 ```markdown
-Primera versión de habit-widget: tus metas diarias, siempre a la vista en el escritorio de Windows 11.
+El widget ahora se adapta al espacio que quieras darle y al color que prefieras.
 
-- Contador, cantidad, temporizador y sí/no, con unidades convertibles
-- Historial de 15 semanas con filtro por hábito
-- Recordatorios con notificaciones de Windows
-- Sigue visible y utilizable tras Win + D
-- Sin cuentas, nube ni telemetría
+- **Tres tamaños:** mini, una barra con un hábito a la vez; normal, el de siempre; y grande, con la racha, los últimos 14 días y el historial del hábito que estés viendo
+- **Siete colores:** verde, turquesa, azul, violeta, rosa, naranja y amarillo
+- **Pantalla de configuración:** tamaño, color, inicio con Windows y bloqueo de posición. El tamaño también se cambia desde la bandeja
+- **Flechas sin tope:** del último hábito se pasa al primero, y al revés
 
-**Instalar:** descarga `habit-widget_0.1.0_x64-setup.exe` y ejecútalo. No está firmado, así que Windows puede mostrar «Windows protegió su PC»: elige **Más información › Ejecutar de todas formas**.
+**Actualizar:** descarga `habit-widget_0.2.0_x64-setup.exe` y ejecútalo encima de la versión anterior. Tus hábitos y registros se conservan.
+
+**Instalar por primera vez:** es el mismo archivo. No está firmado, así que Windows puede mostrar «Windows protegió su PC»: elige **Más información › Ejecutar de todas formas**.
 ```

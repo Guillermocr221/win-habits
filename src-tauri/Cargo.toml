@@ -1,6 +1,6 @@
 [package]
 name = "habit-widget"
-version = "0.1.0"
+version = "0.2.0"
 description = "Widget de hábitos diarios para Windows"
 authors = ["Guillermocr221"]
 edition = "2024"
