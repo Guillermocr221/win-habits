@@ -15,7 +15,7 @@ mod widget;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
-use settings::View;
+use settings::{Theme, View};
 use system::Timer;
 use widget::{Preferences, WidgetState};
 
@@ -27,6 +27,11 @@ fn get_settings(app: AppHandle) -> Preferences {
 #[tauri::command]
 fn set_view(app: AppHandle, view: View) {
     widget::set_view(&app, view);
+}
+
+#[tauri::command]
+fn set_theme(app: AppHandle, theme: Theme) {
+    widget::set_theme(&app, theme);
 }
 
 #[tauri::command]
@@ -78,6 +83,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             set_view,
+            set_theme,
             set_position_locked,
             set_autostart,
             start_drag,

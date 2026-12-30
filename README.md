@@ -18,6 +18,7 @@ Tus datos se guardan solo en tu equipo. No hay cuentas, nube ni telemetría.
 - **Cuatro tipos de registro:** contador (vasos de agua), cantidad (pasos), temporizador (minutos de lectura) y sí/no (dormir temprano).
 - **Hábitos a tu medida:** trae siete preparados y puedes crear otros, con su ícono, meta y unidad. El agua, por ejemplo, se mide en vasos, litros, mililitros o botellas, y al cambiar de unidad se convierte lo que ya llevas.
 - **Tres tamaños:** mini, una barra con un hábito a la vez; normal, con el día completo; y grande, con la racha, los últimos 14 días y el historial del hábito que estés viendo.
+- **Siete colores:** verde, turquesa, azul, violeta, rosa, naranja o amarillo para los anillos, las barras y el historial.
 - **Historial:** una cuadrícula con las últimas 15 semanas, con filtro por hábito y el detalle de cada día.
 - **Recordatorios:** notificaciones de Windows cada cierto número de horas o a una hora fija. No avisa si ya cumpliste la meta, y puedes silenciar todo por hoy.
 - **Discreto:** no ocupa la barra de tareas, recuerda su posición y en reposo apenas usa CPU.
@@ -40,6 +41,7 @@ Para que se abra al encender el equipo, activa **Iniciar con Windows** en Config
 - **Cambiar de hábito:** flechas, rueda del mouse, teclas ← →, arrastre o la fila inferior.
 - **Editar hábitos:** ícono de lista. Ahí también los creas, ordenas, desactivas o archivas. Archivar conserva el historial.
 - **Ver el historial:** ícono de calendario.
+- **Cambiar el color:** ícono de engranaje.
 - **Cambiar el tamaño:** ícono de engranaje, o «Tamaño» en la bandeja. La barra mini se arrastra desde cualquier punto libre y se amplía con el botón de la derecha.
 - **Ocultar o salir:** desde la bandeja. Con «Ocultar» los recordatorios siguen activos; con «Salir» se detienen.
 

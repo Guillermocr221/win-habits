@@ -11,12 +11,70 @@
   --color-ink: #ededed;
   --color-muted: #a1a1a1;
   --color-accent: #3ecf8e;
+  --color-glow: #0a2e1c;
   /* Niveles del historial: mismo tono, claridad creciente. */
   --color-level-0: #1c1c1c;
   --color-level-1: #1b5e41;
   --color-level-2: #25845b;
   --color-level-3: #31aa75;
-  --color-level-4: #3ecf8e;
+  --color-level-4: var(--color-accent);
+}
+
+/* Temas: la misma escala de claridad que el verde, con otro tono. */
+[data-theme="green"] {
+  --color-accent: #3ecf8e;
+  --color-glow: #0a2e1c;
+  --color-level-1: #1b5e41;
+  --color-level-2: #25845b;
+  --color-level-3: #31aa75;
+}
+
+[data-theme="teal"] {
+  --color-accent: #2ed0d0;
+  --color-glow: #062e2e;
+  --color-level-1: #185e5e;
+  --color-level-2: #1e8485;
+  --color-level-3: #26abab;
+}
+
+[data-theme="blue"] {
+  --color-accent: #64b2ff;
+  --color-glow: #11263b;
+  --color-level-1: #2b5075;
+  --color-level-2: #3d71a4;
+  --color-level-3: #4f92d3;
+}
+
+[data-theme="violet"] {
+  --color-accent: #b899ff;
+  --color-glow: #281f3b;
+  --color-level-1: #534475;
+  --color-level-2: #7560a4;
+  --color-level-3: #977cd3;
+}
+
+[data-theme="pink"] {
+  --color-accent: #fc80b5;
+  --color-glow: #3a1927;
+  --color-level-1: #733a51;
+  --color-level-2: #a15173;
+  --color-level-3: #cf6994;
+}
+
+[data-theme="orange"] {
+  --color-accent: #fe843d;
+  --color-glow: #3b1a08;
+  --color-level-1: #743b1b;
+  --color-level-2: #a25326;
+  --color-level-3: #d16c31;
+}
+
+[data-theme="yellow"] {
+  --color-accent: #f2c02a;
+  --color-glow: #382a05;
+  --color-level-1: #6f5716;
+  --color-level-2: #9b7a1c;
+  --color-level-3: #c79e23;
 }
 
 html,
@@ -54,7 +112,7 @@ body {
 /* Resplandor verde y retícula apenas visible. */
 @utility backdrop {
   background-image:
-    radial-gradient(circle at 50% 48%, #0a2e1c 0%, transparent 60%),
+    radial-gradient(circle at 50% 48%, var(--color-glow) 0%, transparent 60%),
     linear-gradient(#ffffff08 1px, transparent 1px),
     linear-gradient(90deg, #ffffff08 1px, transparent 1px);
   background-size:

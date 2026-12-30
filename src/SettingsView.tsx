@@ -1,5 +1,13 @@
 import { Header } from "./Header";
-import { setAutostart, setPositionLocked, setView, useSettings, type View } from "./settings";
+import {
+  setAutostart,
+  setPositionLocked,
+  setTheme,
+  setView,
+  useSettings,
+  type Theme,
+  type View,
+} from "./settings";
 import { Switch } from "./ui";
 import type { Apply } from "./useToday";
 
@@ -7,6 +15,16 @@ const VIEWS: { view: View; name: string; note: string; shape: string }[] = [
   { view: "mini", name: "Mini", note: "Un hábito en una barra", shape: "h-2 w-9" },
   { view: "normal", name: "Normal", note: "El día completo", shape: "h-11 w-9" },
   { view: "large", name: "Grande", note: "Con el historial al lado", shape: "h-11 w-18" },
+];
+
+const THEMES: { theme: Theme; name: string }[] = [
+  { theme: "green", name: "Verde" },
+  { theme: "teal", name: "Turquesa" },
+  { theme: "blue", name: "Azul" },
+  { theme: "violet", name: "Violeta" },
+  { theme: "pink", name: "Rosa" },
+  { theme: "orange", name: "Naranja" },
+  { theme: "yellow", name: "Amarillo" },
 ];
 
 interface Props {
@@ -44,6 +62,36 @@ export function SettingsView({ muted, apply, onBack }: Props) {
                     </span>
                     <span className="mt-1.5 text-sm font-medium">{name}</span>
                     <span className="mt-0.5 text-[11px] leading-4 text-muted">{note}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section aria-labelledby="color" className="border-b border-line px-4 pt-4 pb-3">
+            <div className="flex items-baseline justify-between">
+              <h2 id="color" className="label-mono text-muted">
+                Color
+              </h2>
+              <p className="text-xs">{THEMES.find((t) => t.theme === settings.theme)?.name}</p>
+            </div>
+            <div role="group" aria-labelledby="color" className="mt-1.5 -mx-2 flex justify-between">
+              {THEMES.map(({ theme, name }) => {
+                const selected = settings.theme === theme;
+                return (
+                  // `data-theme` hace que cada muestra use su propio color.
+                  <button
+                    key={theme}
+                    type="button"
+                    data-theme={theme}
+                    aria-label={name}
+                    aria-pressed={selected}
+                    title={name}
+                    onClick={() => setTheme(theme)}
+                    className="group grid size-10 place-items-center rounded-full"
+                  >
+                    <span
+                      className={`size-6 rounded-full bg-accent ring-offset-4 ring-offset-bg transition-shadow ${selected ? "ring-[1.5px] ring-ink" : "group-hover:ring-[1.5px] group-hover:ring-muted"}`}
+                    />
                   </button>
                 );
               })}

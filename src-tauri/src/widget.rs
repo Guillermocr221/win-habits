@@ -13,7 +13,7 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use crate::{
     desktop,
     placement::{self, Anchor, Rect},
-    settings::{self, Settings, View},
+    settings::{self, Settings, Theme, View},
     tray,
 };
 
@@ -92,6 +92,10 @@ pub fn set_locked(app: &AppHandle, locked: bool) {
     update(app, |settings| settings.position_locked = locked);
 }
 
+pub fn set_theme(app: &AppHandle, theme: Theme) {
+    update(app, |settings| settings.theme = theme);
+}
+
 /// Cambia el tamaño del widget. Debe llamarse desde el hilo principal.
 pub fn set_view(app: &AppHandle, view: View) {
     update(app, |settings| settings.view = view);
@@ -154,15 +158,17 @@ pub fn announce(app: &AppHandle) {
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
     view: View,
+    theme: Theme,
     position_locked: bool,
     autostart: bool,
 }
 
 pub fn preferences(app: &AppHandle) -> Preferences {
-    let state = app.state::<WidgetState>();
+    let settings = app.state::<WidgetState>().settings.lock().unwrap().clone();
     Preferences {
-        view: state.view(),
-        position_locked: state.locked(),
+        view: settings.view,
+        theme: settings.theme,
+        position_locked: settings.position_locked,
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
     }
 }

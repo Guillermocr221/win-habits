@@ -24,12 +24,27 @@ impl View {
     }
 }
 
+/// Color del progreso. Los tonos están en `src/index.css`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    Green,
+    Teal,
+    Blue,
+    Violet,
+    Pink,
+    Orange,
+    Yellow,
+}
+
 /// Ajustes de la ventana. Se leen antes de crearla, por eso no van en SQLite.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub position_locked: bool,
     pub view: View,
+    pub theme: Theme,
 }
 
 fn path(app: &AppHandle) -> tauri::Result<PathBuf> {
@@ -51,4 +66,17 @@ pub fn save(app: &AppHandle, settings: &Settings) -> Result<(), Box<dyn std::err
     }
     fs::write(path, serde_json::to_string_pretty(settings)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_from_older_versions_keep_their_values() {
+        let old: Settings =
+            serde_json::from_str(r#"{"position_locked":true,"view":"mini"}"#).unwrap();
+        assert!(old.position_locked);
+        assert_eq!((old.view, old.theme), (View::Mini, Theme::Green));
+    }
 }

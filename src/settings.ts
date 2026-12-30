@@ -4,8 +4,11 @@ import { listen } from "@tauri-apps/api/event";
 
 export type View = "mini" | "normal" | "large";
 
+export type Theme = "green" | "teal" | "blue" | "violet" | "pink" | "orange" | "yellow";
+
 export interface Settings {
   view: View;
+  theme: Theme;
   positionLocked: boolean;
   autostart: boolean;
 }
@@ -22,9 +25,19 @@ export function useSettings() {
 }
 
 export const setView = (view: View) => void invoke("set_view", { view });
+export const setTheme = (theme: Theme) => void invoke("set_theme", { theme });
 export const setPositionLocked = (locked: boolean) => void invoke("set_position_locked", { locked });
 export const setAutostart = (enabled: boolean) => void invoke("set_autostart", { enabled });
 export const startDrag = () => void invoke("start_drag");
+
+/** Aplica el color guardado y sus cambios. Termina cuando ya está puesto. */
+export async function applyTheme() {
+  const apply = ({ theme }: Settings) => {
+    document.documentElement.dataset.theme = theme;
+  };
+  void listen<Settings>("settings", (e) => apply(e.payload));
+  apply(await invoke<Settings>("get_settings"));
+}
 
 function subscribe(onChange: () => void) {
   window.addEventListener("resize", onChange);
