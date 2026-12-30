@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# La base de datos guarda la huella exacta de cada migración: con otros finales de línea, la app no abre.
+src-tauri/migrations/*.sql text eol=lf
