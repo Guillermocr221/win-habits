@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useHabitNavigation } from "./useHabitNavigation";
+import { useWrapAnimation } from "./useWrapAnimation";
 
 const DRAG_START = 6;
 const DRAG_COMMIT = 50;
@@ -17,7 +18,8 @@ export function Carousel({ index, onIndex, slides }: Props) {
   const start = useRef<number | null>(null);
   const last = slides.length - 1;
 
-  const { go, onWheel } = useHabitNavigation(index, slides.length, onIndex);
+  const { go, step, direction, onWheel } = useHabitNavigation(index, slides.length, onIndex);
+  const track = useWrapAnimation(index, slides.length, direction);
 
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || (e.target as Element).closest("button, input")) return;
@@ -55,6 +57,7 @@ export function Carousel({ index, onIndex, slides }: Props) {
       onPointerCancel={() => endDrag(false)}
     >
       <div
+        ref={track}
         className={`flex h-full ${dragging ? "" : "transition-transform duration-200 ease-out"}`}
         style={{ transform: `translateX(calc(${index * -100}% + ${offset}px))` }}
       >
@@ -71,8 +74,8 @@ export function Carousel({ index, onIndex, slides }: Props) {
           </div>
         ))}
       </div>
-      <Arrow side="left" disabled={index === 0} onClick={() => go(index - 1)} />
-      <Arrow side="right" disabled={index === last} onClick={() => go(index + 1)} />
+      <Arrow side="left" disabled={last === 0} onClick={() => step(-1)} />
+      <Arrow side="right" disabled={last === 0} onClick={() => step(1)} />
     </section>
   );
 }

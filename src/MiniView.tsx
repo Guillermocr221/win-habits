@@ -42,7 +42,7 @@ interface Props {
 
 /** Un hábito a la vez, en una sola línea. */
 export function MiniView({ habits, timer, index, onIndex, apply }: Props) {
-  const { go, onWheel } = useHabitNavigation(index, habits.length, onIndex);
+  const { step, onWheel } = useHabitNavigation(index, habits.length, onIndex);
   const habit = habits[index];
   if (!habit) {
     return (
@@ -57,8 +57,8 @@ export function MiniView({ habits, timer, index, onIndex, apply }: Props) {
         <IconButton
           label="Hábito anterior"
           className={`${ghost} h-full w-7`}
-          disabled={index === 0}
-          onClick={() => go(index - 1)}
+          disabled={habits.length === 1}
+          onClick={() => step(-1)}
         >
           <ChevronLeft size={16} strokeWidth={1.5} aria-hidden />
         </IconButton>
@@ -96,8 +96,8 @@ export function MiniView({ habits, timer, index, onIndex, apply }: Props) {
         <IconButton
           label="Hábito siguiente"
           className={`${ghost} h-full w-7`}
-          disabled={index === habits.length - 1}
-          onClick={() => go(index + 1)}
+          disabled={habits.length === 1}
+          onClick={() => step(1)}
         >
           <ChevronRight size={16} strokeWidth={1.5} aria-hidden />
         </IconButton>
