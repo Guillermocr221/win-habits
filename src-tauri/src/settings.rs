@@ -3,11 +3,33 @@ use std::{fs, path::PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+/// Tamaño del widget. La interfaz elige el diseño según las medidas de la ventana.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum View {
+    Mini,
+    #[default]
+    Normal,
+    Large,
+}
+
+impl View {
+    /// Ancho y alto, antes de aplicar la escala de la pantalla.
+    pub fn size(self) -> (f64, f64) {
+        match self {
+            Self::Mini => (340.0, 72.0),
+            Self::Normal => (340.0, 440.0),
+            Self::Large => (700.0, 440.0),
+        }
+    }
+}
+
 /// Ajustes de la ventana. Se leen antes de crearla, por eso no van en SQLite.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub position_locked: bool,
+    pub view: View,
 }
 
 fn path(app: &AppHandle) -> tauri::Result<PathBuf> {

@@ -10,6 +10,7 @@ use tauri_plugin_sql::{DbInstances, DbPool};
 use crate::{
     alerts, days,
     habits::{Habit, HabitsChange},
+    stats::Stats,
     store::{Change, DB_URL, Entry, FLUSH_MS, Store, Today},
     system::{self, Timer},
     tray,
@@ -155,4 +156,9 @@ pub async fn list_habits(store: State<'_, AppStore>) -> Reply<Vec<Habit>> {
 #[tauri::command]
 pub async fn get_history(store: State<'_, AppStore>, from: NaiveDate) -> Reply<Vec<Entry>> {
     store.history(from).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_stats(store: State<'_, AppStore>, habit: i64) -> Reply<Stats> {
+    store.stats(habit, now()).await.map_err(|e| e.to_string())
 }

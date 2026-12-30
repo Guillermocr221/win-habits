@@ -6,22 +6,37 @@ mod journal;
 mod placement;
 mod reminders;
 mod settings;
+mod stats;
 mod store;
 mod system;
 mod tray;
 mod widget;
 
-use std::sync::{Mutex, atomic::AtomicBool};
-
-use tauri::{Manager, RunEvent, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
+use settings::View;
 use system::Timer;
-use widget::WidgetState;
+use widget::{Preferences, WidgetState};
 
 #[tauri::command]
-fn position_locked(state: State<WidgetState>) -> bool {
-    state.locked()
+fn get_settings(app: AppHandle) -> Preferences {
+    widget::preferences(&app)
+}
+
+#[tauri::command]
+fn set_view(app: AppHandle, view: View) {
+    widget::set_view(&app, view);
+}
+
+#[tauri::command]
+fn set_position_locked(app: AppHandle, locked: bool) {
+    widget::set_locked(&app, locked);
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) {
+    widget::set_autostart(&app, enabled);
 }
 
 #[tauri::command]
@@ -61,22 +76,23 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            position_locked,
+            get_settings,
+            set_view,
+            set_position_locked,
+            set_autostart,
             start_drag,
             focus_widget,
             journal::get_today,
             journal::apply_change,
             journal::list_habits,
             journal::get_history,
+            journal::get_stats,
             alerts::notifications_blocked,
             alerts::open_notification_settings
         ])
         .setup(|app| {
             let app = app.handle();
-            app.manage(WidgetState {
-                settings: Mutex::new(settings::load(app)),
-                hidden: AtomicBool::new(false),
-            });
+            app.manage(WidgetState::new(settings::load(app)));
             system::listen(app)?;
             journal::setup(app)?;
             tray::create(app)?;

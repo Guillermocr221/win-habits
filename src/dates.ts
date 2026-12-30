@@ -1,6 +1,7 @@
 /** Las fechas viajan como AAAA-MM-DD, ya en hora local. */
 
 const long = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "short" });
+const short = new Intl.DateTimeFormat("es", { weekday: "short", day: "numeric", month: "short" });
 const month = new Intl.DateTimeFormat("es", { month: "short" });
 
 function parse(date: string) {
@@ -17,6 +18,11 @@ function toIso(date: Date) {
 /** Por ejemplo, "jueves, 24 dic". */
 export function formatDate(date: string) {
   return long.format(parse(date));
+}
+
+/** Por ejemplo, "jue, 24 dic". */
+export function formatShortDate(date: string) {
+  return short.format(parse(date));
 }
 
 export function monthName(date: string) {

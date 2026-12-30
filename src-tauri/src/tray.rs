@@ -2,18 +2,26 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{
     AppHandle, Manager, Wry,
-    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
 };
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
     journal,
+    settings::View,
     widget::{self, WidgetState},
 };
 
+const VIEWS: [(&str, &str, View); 3] = [
+    ("view-mini", "Mini", View::Mini),
+    ("view-normal", "Normal", View::Normal),
+    ("view-large", "Grande", View::Large),
+];
+
 struct TrayItems {
     toggle: MenuItem<Wry>,
+    views: Vec<(View, CheckMenuItem<Wry>)>,
     lock: CheckMenuItem<Wry>,
     mute: CheckMenuItem<Wry>,
     muted: AtomicBool,
@@ -22,6 +30,14 @@ struct TrayItems {
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Ocultar", true, None::<&str>)?;
+    let view = app.state::<WidgetState>().view();
+    let size = Submenu::new(app, "Tamaño", true)?;
+    let mut views = Vec::new();
+    for (id, name, option) in VIEWS {
+        let item = CheckMenuItem::with_id(app, id, name, true, option == view, None::<&str>)?;
+        size.append(&item)?;
+        views.push((option, item));
+    }
     let locked = app.state::<WidgetState>().locked();
     let lock =
         CheckMenuItem::with_id(app, "lock", "Bloquear posición", true, locked, None::<&str>)?;
@@ -48,7 +64,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&toggle, &lock, &mute, &autostart, &separator, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[&toggle, &size, &lock, &mute, &autostart, &separator, &quit],
+    )?;
 
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().expect("falta el ícono").clone())
@@ -63,14 +82,22 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     let muted = app.state::<TrayItems>().muted.load(Ordering::Relaxed);
                     journal::set_muted(app, !muted);
                 }
-                "autostart" => toggle_autostart(app),
+                "autostart" => {
+                    let enabled = app.autolaunch().is_enabled().unwrap_or(false);
+                    widget::set_autostart(app, !enabled);
+                }
                 "quit" => app.exit(0),
-                _ => {}
+                id => {
+                    if let Some((_, _, view)) = VIEWS.iter().find(|(name, _, _)| *name == id) {
+                        widget::set_view(app, *view);
+                    }
+                }
             }
         })
         .build(app)?;
     app.manage(TrayItems {
         toggle,
+        views,
         lock,
         mute,
         muted: AtomicBool::new(false),
@@ -88,6 +115,11 @@ pub fn sync(app: &AppHandle) {
             .toggle
             .set_text(if hidden { "Mostrar" } else { "Ocultar" });
         let _ = items.lock.set_checked(state.locked());
+        for (view, item) in &items.views {
+            let _ = item.set_checked(*view == state.view());
+        }
+        let starts = app.autolaunch().is_enabled().unwrap_or(false);
+        let _ = items.autostart.set_checked(starts);
     }
 }
 
@@ -97,19 +129,4 @@ pub fn sync_muted(app: &AppHandle, muted: bool) {
     {
         let _ = items.mute.set_checked(muted);
     }
-}
-
-fn toggle_autostart(app: &AppHandle) {
-    let autolaunch = app.autolaunch();
-    let result = if autolaunch.is_enabled().unwrap_or(false) {
-        autolaunch.disable()
-    } else {
-        autolaunch.enable()
-    };
-    if let Err(error) = result {
-        eprintln!("no se pudo cambiar el inicio con Windows: {error}");
-    }
-    // Refleja lo que realmente quedó configurado.
-    let enabled = autolaunch.is_enabled().unwrap_or(false);
-    let _ = app.state::<TrayItems>().autostart.set_checked(enabled);
 }

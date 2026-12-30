@@ -58,6 +58,19 @@ export interface Entry {
   unit: string;
 }
 
+export interface Period {
+  met: number;
+  /** Menos que el periodo si el hábito es más nuevo. */
+  days: number;
+}
+
+export interface Stats {
+  streak: number;
+  best: number;
+  week: Period;
+  month: Period;
+}
+
 export interface Target {
   goal: number;
   step: number;

@@ -11,19 +11,13 @@ interface Props {
   date: string;
   habits: Habit[];
   timer: TimerSession | null;
-  /** Hábito a la vista; `null` es el primero. */
-  selected: number | null;
-  onSelect: (habit: number) => void;
+  /** Hábito a la vista. */
+  index: number;
+  onIndex: (index: number) => void;
   apply: Apply;
 }
 
-export function TodayView({ date, habits, timer, selected, onSelect, apply }: Props) {
-  const index = Math.max(
-    0,
-    habits.findIndex((h) => h.id === selected),
-  );
-  const select = (i: number) => onSelect(habits[i].id);
-
+export function TodayView({ date, habits, timer, index, onIndex, apply }: Props) {
   if (habits.length === 0) {
     return <p className="m-auto text-sm text-muted">No hay hábitos activos</p>;
   }
@@ -33,7 +27,7 @@ export function TodayView({ date, habits, timer, selected, onSelect, apply }: Pr
       <main className="backdrop min-h-0 flex-1">
         <Carousel
           index={index}
-          onIndex={select}
+          onIndex={onIndex}
           slides={habits.map((habit) => ({
             // Al cambiar el día se descarta lo que se estuviera escribiendo.
             key: `${date}-${habit.id}`,
@@ -42,7 +36,7 @@ export function TodayView({ date, habits, timer, selected, onSelect, apply }: Pr
           }))}
         />
       </main>
-      <Indicators habits={habits} index={index} onIndex={select} />
+      <Indicators habits={habits} index={index} onIndex={onIndex} />
     </>
   );
 }

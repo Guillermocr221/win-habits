@@ -1,7 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
+import { startDrag, useSettings } from "./settings";
 import { ghost, IconButton } from "./ui";
 
 interface Props {
@@ -12,18 +11,12 @@ interface Props {
 
 /** Cabecera de todas las vistas: es la zona desde la que se arrastra el widget. */
 export function Header({ title, onBack, children }: Props) {
-  const [locked, setLocked] = useState(false);
-
-  useEffect(() => {
-    void invoke<boolean>("position_locked").then(setLocked);
-    const unlisten = listen<boolean>("position-locked", (e) => setLocked(e.payload));
-    return () => void unlisten.then((stop) => stop());
-  }, []);
+  const locked = useSettings()?.positionLocked;
 
   return (
     <header
       onPointerDown={(e) => {
-        if (e.button === 0 && !(e.target as Element).closest("button")) void invoke("start_drag");
+        if (e.button === 0 && !(e.target as Element).closest("button")) startDrag();
       }}
       className={`flex h-10 shrink-0 items-center gap-1 border-b border-line pr-2 ${onBack ? "pl-1" : "pl-4"} ${locked ? "" : "cursor-move"}`}
     >

@@ -25,6 +25,7 @@ use windows::{
 
 use crate::{
     journal,
+    placement::Rect,
     system::{self, Timer},
 };
 
@@ -114,6 +115,12 @@ fn apply_style(hwnd: HWND) {
 pub fn allow_focus(hwnd: HWND) {
     CLICKED.store(true, Ordering::Relaxed);
     apply_style(hwnd);
+}
+
+/// Mueve la ventana y cambia su tamaño a la vez, para que no se vea en dos pasos.
+pub fn set_bounds(hwnd: HWND, to: Rect) {
+    let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+    let _ = unsafe { SetWindowPos(hwnd, None, to.x, to.y, to.w, to.h, flags) };
 }
 
 /// Pega la ventana al escritorio. Debe llamarse desde el hilo principal.

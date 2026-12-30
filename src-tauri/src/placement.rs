@@ -31,6 +31,50 @@ impl Rect {
     }
 }
 
+/// Esquina que no se mueve al cambiar de tamaño: la más cercana a los bordes de
+/// la pantalla.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Anchor {
+    x: i32,
+    y: i32,
+    right: bool,
+    bottom: bool,
+}
+
+impl Anchor {
+    pub fn new(window: Rect, area: Rect) -> Self {
+        let (window_right, window_bottom) = (window.x + window.w, window.y + window.h);
+        let right = area.x + area.w - window_right < window.x - area.x;
+        let bottom = area.y + area.h - window_bottom < window.y - area.y;
+        Self {
+            x: if right { window_right } else { window.x },
+            y: if bottom { window_bottom } else { window.y },
+            right,
+            bottom,
+        }
+    }
+
+    /// Ventana de ese tamaño sujeta por la esquina, sin salirse de la pantalla.
+    pub fn place(self, (w, h): (i32, i32), area: Rect) -> Rect {
+        let x = if self.right { self.x - w } else { self.x };
+        let y = if self.bottom { self.y - h } else { self.y };
+        Rect {
+            x: x.min(area.x + area.w - w).max(area.x),
+            y: y.min(area.y + area.h - h).max(area.y),
+            w,
+            h,
+        }
+    }
+}
+
+/// Área de trabajo en la que está la ventana, o la más cercana.
+pub fn nearest_area(window: Rect, areas: &[Rect]) -> Option<Rect> {
+    areas.iter().copied().max_by_key(|area| {
+        let (w, h) = window.overlap(area);
+        (i64::from(w) * i64::from(h), -window.distance_sq(area))
+    })
+}
+
 /// Posición inicial: esquina superior derecha del área de trabajo.
 pub fn default_position(window: Rect, area: Rect) -> (i32, i32) {
     (area.x + area.w - window.w - MARGIN, area.y + MARGIN)
@@ -110,6 +154,65 @@ mod tests {
     #[test]
     fn no_monitors_does_nothing() {
         assert_eq!(rescue_position(at(5000, 0), &[]), None);
+    }
+
+    #[test]
+    fn resizing_keeps_the_nearest_corner() {
+        let (mini, large) = ((340, 72), (700, 440));
+        let top_right = Anchor::new(at(1556, 24), MAIN);
+        assert_eq!(
+            top_right.place(large, MAIN),
+            Rect {
+                x: 1196,
+                y: 24,
+                w: 700,
+                h: 440
+            }
+        );
+        assert_eq!(
+            top_right.place(mini, MAIN),
+            Rect {
+                x: 1556,
+                y: 24,
+                w: 340,
+                h: 72
+            }
+        );
+        let bottom_left = Anchor::new(at(24, 576), MAIN);
+        assert_eq!(
+            bottom_left.place(mini, MAIN),
+            Rect {
+                x: 24,
+                y: 944,
+                w: 340,
+                h: 72
+            }
+        );
+        assert_eq!(
+            bottom_left.place(large, MAIN),
+            Rect {
+                x: 24,
+                y: 576,
+                w: 700,
+                h: 440
+            }
+        );
+    }
+
+    #[test]
+    fn resizing_stays_on_screen_and_can_be_undone() {
+        let small = Rect { w: 1000, ..MAIN };
+        let start = at(320, 100);
+        let anchor = Anchor::new(start, small);
+        assert_eq!(anchor.place((700, 440), small).x, 300);
+        assert_eq!(anchor.place((340, 440), small), start);
+    }
+
+    #[test]
+    fn nearest_area_prefers_the_one_under_the_window() {
+        assert_eq!(nearest_area(at(-100, 50), &[MAIN, LEFT]), Some(MAIN));
+        assert_eq!(nearest_area(at(-300, 50), &[MAIN, LEFT]), Some(LEFT));
+        assert_eq!(nearest_area(at(5000, 50), &[LEFT, MAIN]), Some(MAIN));
     }
 
     #[test]

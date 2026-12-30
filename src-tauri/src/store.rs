@@ -12,6 +12,7 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 use crate::{
     days::{local_day, split_by_day},
     habits::{self, Habit, HabitsChange},
+    stats::{self, Stats},
 };
 
 pub const DB_URL: &str = "sqlite:habits.db";
@@ -203,6 +204,22 @@ impl<Tz: TimeZone> Store<Tz> {
         .bind(from.to_string())
         .fetch_all(&self.pool)
         .await
+    }
+
+    /// Racha y días cumplidos de un hábito, con el temporizador al momento.
+    pub async fn stats(&self, habit: i64, now: i64) -> Result<Stats> {
+        let today = self.today(now).await?;
+        let days: Vec<(String, bool)> = sqlx::query_as(
+            "SELECT date, value >= goal FROM entries WHERE habit_id = ? ORDER BY date",
+        )
+        .bind(habit)
+        .fetch_all(&self.pool)
+        .await?;
+        let days: Vec<_> = days
+            .into_iter()
+            .filter_map(|(date, met)| Some((date.parse().ok()?, met)))
+            .collect();
+        Ok(stats::stats(&days, today.date))
     }
 
     /// Instante del próximo recordatorio de los hábitos activos.
@@ -656,5 +673,38 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((today.value(READ), today.timer.clone()), (0.0, None));
+    }
+
+    #[tokio::test]
+    async fn stats_follow_the_goal_of_each_day() {
+        let store = store().await;
+        for day in [20, 21] {
+            store
+                .apply(at(day, 9, 0, 0), Change::Toggle { habit: SLEEP })
+                .await
+                .unwrap();
+        }
+        let stats = store.stats(SLEEP, at(22, 9, 0, 0)).await.unwrap();
+        assert_eq!((stats.streak, stats.best), (2, 2));
+        assert_eq!((stats.week.met, stats.week.days), (2, 3));
+    }
+
+    #[tokio::test]
+    async fn stats_count_the_running_timer() {
+        let store = store().await;
+        let start = at(20, 9, 0, 0);
+        store
+            .apply(start, Change::StartTimer { habit: STRETCH })
+            .await
+            .unwrap();
+        run_until(&store, start, start + 590_000).await;
+        assert_eq!(
+            store.stats(STRETCH, start + 599_000).await.unwrap().streak,
+            0
+        );
+        assert_eq!(
+            store.stats(STRETCH, start + 600_000).await.unwrap().streak,
+            1
+        );
     }
 }

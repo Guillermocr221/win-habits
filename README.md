@@ -17,6 +17,7 @@ Tus datos se guardan solo en tu equipo. No hay cuentas, nube ni telemetría.
 
 - **Cuatro tipos de registro:** contador (vasos de agua), cantidad (pasos), temporizador (minutos de lectura) y sí/no (dormir temprano).
 - **Hábitos a tu medida:** trae siete preparados y puedes crear otros, con su ícono, meta y unidad. El agua, por ejemplo, se mide en vasos, litros, mililitros o botellas, y al cambiar de unidad se convierte lo que ya llevas.
+- **Tres tamaños:** mini, una barra con un hábito a la vez; normal, con el día completo; y grande, con la racha, los últimos 14 días y el historial del hábito que estés viendo.
 - **Historial:** una cuadrícula con las últimas 15 semanas, con filtro por hábito y el detalle de cada día.
 - **Recordatorios:** notificaciones de Windows cada cierto número de horas o a una hora fija. No avisa si ya cumpliste la meta, y puedes silenciar todo por hoy.
 - **Discreto:** no ocupa la barra de tareas, recuerda su posición y en reposo apenas usa CPU.
@@ -31,14 +32,15 @@ Necesitas Windows 11.
 
 El instalador no está firmado, así que Windows puede mostrar «Windows protegió su PC». Para continuar, elige **Más información › Ejecutar de todas formas**.
 
-Para que se abra al encender el equipo, activa **Iniciar con Windows** en el ícono de la bandeja.
+Para que se abra al encender el equipo, activa **Iniciar con Windows** en Configuración (ícono de engranaje) o en el ícono de la bandeja.
 
 ## Usar
 
-- **Mover el widget:** arrastra la cabecera. «Bloquear posición», en la bandeja, evita moverlo sin querer.
+- **Mover el widget:** arrastra la cabecera. «Bloquear posición», en Configuración o en la bandeja, evita moverlo sin querer.
 - **Cambiar de hábito:** flechas, rueda del mouse, teclas ← →, arrastre o la fila inferior.
 - **Editar hábitos:** ícono de lista. Ahí también los creas, ordenas, desactivas o archivas. Archivar conserva el historial.
 - **Ver el historial:** ícono de calendario.
+- **Cambiar el tamaño:** ícono de engranaje, o «Tamaño» en la bandeja. La barra mini se arrastra desde cualquier punto libre y se amplía con el botón de la derecha.
 - **Ocultar o salir:** desde la bandeja. Con «Ocultar» los recordatorios siguen activos; con «Salir» se detienen.
 
 Si no te llegan los recordatorios, revisa **Configuración › Sistema › Notificaciones**.
@@ -72,8 +74,9 @@ La lógica está en Rust (`src-tauri/src`) y React solo muestra el estado:
 | `desktop.rs` | Mantiene la ventana justo encima del escritorio |
 | `system.rs` | Avisos de Windows (suspensión, hora, monitores) y temporizadores |
 | `days.rs`, `store.rs`, `habits.rs` | Cambio de día, registros, temporizador y lista de hábitos |
+| `stats.rs` | Racha y días cumplidos |
 | `reminders.rs`, `alerts.rs` | Cálculo y envío de recordatorios |
-| `widget.rs`, `placement.rs`, `tray.rs` | Ventana, posición y bandeja |
+| `widget.rs`, `placement.rs`, `tray.rs` | Ventana, tamaño, posición y bandeja |
 
 Para publicar una versión nueva, sigue [docs/RELEASE.md](docs/RELEASE.md).
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Change, Entry, HabitConfig, Today } from "./types";
+import type { Change, Entry, HabitConfig, Stats, Today } from "./types";
 
 /** Aplica un cambio. Devuelve si se guardó. */
 export type Apply = (change: Change) => Promise<boolean>;
@@ -86,4 +86,21 @@ export function useHistory(from: string, revision: number) {
     };
   }, [from, revision]);
   return entries;
+}
+
+/** Racha y días cumplidos. `met` hace que se actualice al cumplir con el temporizador. */
+export function useStats(habit: number, revision: number, met: boolean) {
+  const [stats, setStats] = useState<{ habit: number; stats: Stats } | null>(null);
+  useEffect(() => {
+    let current = true;
+    invoke<Stats>("get_stats", { habit }).then(
+      (next) => current && setStats({ habit, stats: next }),
+      (reason) => console.error(reason),
+    );
+    return () => {
+      current = false;
+    };
+  }, [habit, revision, met]);
+  // Mientras llegan los de otro hábito no se muestran los del anterior.
+  return stats?.habit === habit ? stats.stats : null;
 }
